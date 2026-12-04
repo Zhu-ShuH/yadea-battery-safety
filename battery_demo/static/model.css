@@ -1,0 +1,185 @@
+.model-dialog {
+  position: fixed;
+  width: min(560px, calc(100% - 32px));
+  max-width: none;
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--ink);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-color: #aac7b8 transparent;
+}
+
+.model-dialog::backdrop {
+  background: rgb(17 47 42 / 46%);
+}
+
+.model-dialog__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 21px 24px 18px;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.model-dialog__header h2 {
+  font-size: clamp(20px, 4vw, 25px);
+  line-height: 1.25;
+  letter-spacing: -.022em;
+}
+
+.model-dialog__header p {
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.model-dialog__close {
+  flex: 0 0 auto;
+}
+
+.model-dialog__form {
+  padding: 17px 24px 22px;
+}
+
+.model-dialog__connection {
+  padding: 9px 11px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #f6f9f7;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.model-dialog__connection[data-configured="true"] {
+  background: var(--mint);
+  color: var(--green-dark);
+}
+
+.model-dialog__fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  min-width: 0;
+  margin: 15px 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.model-dialog__field { display: grid; gap: 5px; min-width: 0; }
+
+.model-dialog__field label {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.model-dialog__field label > span,
+.model-dialog__field small,
+.model-dialog__footer > p {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.5;
+}
+
+.model-dialog__field > :is(input, select) {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 1px solid #cbdad2;
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  caret-color: var(--green);
+}
+
+.model-dialog__field > input[aria-invalid="true"] { border-color: var(--danger); }
+
+.model-dialog__field > :is(input, select):disabled {
+  color: var(--muted);
+  background: #f7faf8;
+}
+
+.model-dialog__checkbox:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  min-height: 30px;
+}
+
+.model-dialog__checkbox > input { accent-color: var(--green); }
+
+.model-dialog__footer {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line-soft);
+}
+
+.model-dialog__footer .model-dialog__feedback {
+  margin: 5px 0 0;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.model-dialog__feedback:empty { margin-top: 0; }
+.model-dialog__footer .model-dialog__feedback[data-tone="error"] { color: var(--danger); }
+.model-dialog__footer .model-dialog__feedback[data-tone="success"] { color: var(--green-dark); }
+
+.model-dialog__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.model-dialog__actions .button { min-height: 42px; }
+
+.model-dialog__clear {
+  margin-right: auto;
+  color: var(--danger);
+  background: transparent;
+  border-color: transparent;
+}
+
+.model-dialog__clear:not(:disabled):hover { background: var(--danger-bg); }
+
+.model-dialog :is(input, select, button):focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+}
+
+.model-dialog__header h2:focus-visible { outline: 2px solid #227657; outline-offset: 4px; }
+
+@media (max-width: 460px) {
+  .model-dialog {
+    width: calc(100% - 16px);
+    max-height: calc(100dvh - 16px);
+  }
+
+  .model-dialog__header { padding: 16px; }
+  .model-dialog__form { padding: 14px 16px 16px; }
+  .model-dialog__field > :is(input, select) { font-size: 16px; }
+
+  .model-dialog__actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .model-dialog__actions .model-dialog__clear {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    width: fit-content;
+    margin: 0;
+  }
+}

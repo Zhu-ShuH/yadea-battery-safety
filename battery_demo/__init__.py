@@ -1,0 +1,1 @@
+"""Battery safety warning demo."""

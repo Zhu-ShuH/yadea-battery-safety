@@ -1,0 +1,13 @@
+{
+  "baseline_quantile": 0.95,
+  "profiles": {
+    "battery-rules-v1": {
+      "temperature_margin_c_per_min": 0.68,
+      "spread_margin_mv": 9.0
+    },
+    "battery-rules-v2-candidate": {
+      "temperature_margin_c_per_min": 0.83,
+      "spread_margin_mv": 11.0
+    }
+  }
+}
