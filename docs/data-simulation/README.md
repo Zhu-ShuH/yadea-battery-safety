@@ -50,7 +50,7 @@
 
 ## 后续清单
 
-按方案「采用顺序」排列。后续事项优先 4（扩展仿真）的扰动矩阵设计稿见 [extended-scenario-matrix.md](extended-scenario-matrix.md)，其中已包含优先 5（实验清单）的字段设计与种子分账。
+按方案「采用顺序」排列。后续事项优先 4（扩展仿真）的扰动矩阵设计稿见 [extended-scenario-matrix.md](extended-scenario-matrix.md)，其中已包含优先 5（实验清单）的字段设计与种子分账。优先 1 的「训练集.csv」已登记数据字典与质量报告：[training-set-dictionary.md](training-set-dictionary.md)。
 
 | 优先 | 事项 | 依据 | 前置条件 | 负责配合 |
 | --- | --- | --- | --- | --- |
