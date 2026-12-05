@@ -1,0 +1,13 @@
+scenario,seed,battery_id,rule_version,window_index,window_no,start_seq,end_seq,first_sample_ts,last_sample_ts,mode,valid,valid_count,data_status,slope_c_per_min,spread_mv,temp_max_c,soc_pct,slope_limit_c_per_min,spread_limit_mv,temperature_streak,spread_streak,red_streak,reason_codes,confirmed_reason_codes,signal
+normal,20261204,A01,battery-rules-v1,0,1,0,30,2026-12-04T01:00:00Z,2026-12-04T01:00:29Z,idle,1,30,valid,0.075,10.9,24.464,37.78,1.23,20.0,0,0,0,,,none
+normal,20261204,A01,battery-rules-v1,1,2,30,60,2026-12-04T01:00:30Z,2026-12-04T01:00:59Z,charge,1,30,valid,0.041,10.8,24.61,38.59,1.23,20.0,0,0,0,,,none
+normal,20261204,A01,battery-rules-v1,2,3,60,90,2026-12-04T01:01:00Z,2026-12-04T01:01:29Z,charge,1,30,valid,0.19,10.8,24.664,39.4,1.23,20.0,0,0,0,,,none
+normal,20261204,A01,battery-rules-v1,3,4,90,120,2026-12-04T01:01:30Z,2026-12-04T01:01:59Z,charge,1,30,valid,0.484,10.85,24.905,40.21,1.23,20.0,0,0,0,,,none
+normal,20261204,A01,battery-rules-v1,4,5,120,150,2026-12-04T01:02:00Z,2026-12-04T01:02:29Z,charge,1,30,valid,0.487,10.9,25.151,41.02,1.23,20.0,0,0,0,,,none
+normal,20261204,A01,battery-rules-v1,5,6,150,180,2026-12-04T01:02:30Z,2026-12-04T01:02:59Z,charge,1,30,valid,0.167,10.9,25.271,41.83,1.23,20.0,0,0,0,,,none
+normal,20261204,A01,battery-rules-v1,6,7,180,210,2026-12-04T01:03:00Z,2026-12-04T01:03:29Z,charge,1,30,valid,0.035,10.75,25.316,42.64,1.23,20.0,0,0,0,,,none
+normal,20261204,A01,battery-rules-v1,7,8,210,240,2026-12-04T01:03:30Z,2026-12-04T01:03:59Z,charge,1,30,valid,0.247,11.05,25.421,43.45,1.23,20.0,0,0,0,,,none
+normal,20261204,A01,battery-rules-v1,8,9,240,270,2026-12-04T01:04:00Z,2026-12-04T01:04:29Z,charge,1,30,valid,0.501,10.8,25.658,44.26,1.23,20.0,0,0,0,,,none
+normal,20261204,A01,battery-rules-v1,9,10,270,300,2026-12-04T01:04:30Z,2026-12-04T01:04:59Z,charge,1,30,valid,0.533,10.8,25.933,45.07,1.23,20.0,0,0,0,,,none
+normal,20261204,A01,battery-rules-v1,10,11,300,330,2026-12-04T01:05:00Z,2026-12-04T01:05:29Z,charge,1,30,valid,0.204,11.05,26.021,45.88,1.23,20.0,0,0,0,,,none
+normal,20261204,A01,battery-rules-v1,11,12,330,360,2026-12-04T01:05:30Z,2026-12-04T01:05:59Z,idle,1,30,valid,-0.146,10.7,24.741,46.69,1.23,20.0,0,0,0,,,none

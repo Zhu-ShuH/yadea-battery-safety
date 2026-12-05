@@ -1,0 +1,94 @@
+{
+  "schema_version": "battery.truth.v1",
+  "seed": 20261204,
+  "rule_version": "battery-rules-v1",
+  "usage": "只供离线评估和验收读取。在线检测、前端特征和研判输入不得读取本文件。",
+  "scenarios": {
+    "fleet": {
+      "labels": {
+        "A01": {
+          "onset_seq": 90,
+          "severe_seq": 225,
+          "onset_ts": "2026-12-04T01:01:30Z",
+          "severe_ts": "2026-12-04T01:03:45Z"
+        },
+        "A02": {
+          "onset_seq": 90,
+          "severe_seq": 225,
+          "onset_ts": "2026-12-04T01:01:30Z",
+          "severe_ts": "2026-12-04T01:03:45Z"
+        },
+        "A03": {
+          "onset_seq": 120,
+          "severe_seq": 255,
+          "onset_ts": "2026-12-04T01:02:00Z",
+          "severe_ts": "2026-12-04T01:04:15Z"
+        },
+        "A04": {
+          "onset_seq": 90,
+          "severe_seq": 225,
+          "onset_ts": "2026-12-04T01:01:30Z",
+          "severe_ts": "2026-12-04T01:03:45Z"
+        },
+        "A05": {
+          "onset_seq": 120,
+          "severe_seq": 255,
+          "onset_ts": "2026-12-04T01:02:00Z",
+          "severe_ts": "2026-12-04T01:04:15Z"
+        },
+        "B01": {
+          "onset_seq": 120,
+          "severe_seq": 255,
+          "onset_ts": "2026-12-04T01:02:00Z",
+          "severe_ts": "2026-12-04T01:04:15Z"
+        }
+      }
+    },
+    "anomaly": {
+      "labels": {
+        "A01": {
+          "onset_seq": 90,
+          "severe_seq": 225,
+          "onset_ts": "2026-12-04T01:01:30Z",
+          "severe_ts": "2026-12-04T01:03:45Z"
+        }
+      }
+    },
+    "gap": {
+      "labels": {
+        "A01": {
+          "onset_seq": 90,
+          "severe_seq": 225,
+          "onset_ts": "2026-12-04T01:01:30Z",
+          "severe_ts": "2026-12-04T01:03:45Z"
+        }
+      }
+    }
+  },
+  "events_without_fault_plan": {
+    "normal": "全程不注入异常。",
+    "spike": "第 5 窗第 15 秒（seq 135）有 1 秒干扰，不属于持续异常，不设锚点。"
+  },
+  "prediction_regression_case": {
+    "battery_id": "A01",
+    "scenario": "anomaly",
+    "window_end_seq": 120,
+    "window_end_ts": "2026-12-04T01:02:00Z",
+    "horizon_seconds": 120,
+    "evidence_window_indexes": [
+      1,
+      2,
+      3
+    ],
+    "evidence_window_nos": [
+      2,
+      3,
+      4
+    ],
+    "evidence_all_valid_charge": true,
+    "anchor_seq": 225,
+    "anchor_within_horizon": true,
+    "label": "positive",
+    "note": "只证明窗口与锚点的位置关系，不代表模型能在黄警前触发。"
+  }
+}

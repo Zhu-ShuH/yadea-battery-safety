@@ -41,3 +41,15 @@ py -3.12 -m venv .venv
 ~~~
 
 测试覆盖规则的连续窗口、样本覆盖、可复现性、故障分片回滚、重启续跑、工单幂等、批次口径、改进回放、两个模型协议和断网回退。测试使用独立临时数据库。演示规则版本及校准边距在 battery_demo/rule_profiles.json。
+
+## 数据与仿真
+
+固定种子样例数据在 data/samples，供界面联调和验收使用。帧与窗口特征由引擎生成，注入真值单独放在 truth_labels 文件里，只供离线评估读取。
+
+~~~powershell
+.\.venv\Scripts\python.exe -B -m battery_demo.sample_export            # 重新导出样例
+.\.venv\Scripts\python.exe -B -m battery_demo.sample_export --check    # 校验样例与当前引擎一致
+.\.venv\Scripts\python.exe -B -m battery_demo.ingest data\samples\frames_anomaly_a01_seed20261204.csv --verified --spot-check
+~~~
+
+第三条命令对导入文件做列映射预览并输出质量报告，目前支持 CSV。交付清单、回放步骤与预期结果、样例数据字典、导入说明和参考仓库登记见 [docs/data-simulation](docs/data-simulation/README.md)。
