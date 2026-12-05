@@ -1,0 +1,22 @@
+{
+  "root_seed": 2149731463,
+  "battery_id": "A01",
+  "end_seq_excl": 90,
+  "prediction_status": "available",
+  "features": {
+    "temp_c_l2": 24.53,
+    "slope_cmin_l2": 0.278,
+    "spread_mv_l2": 10.85,
+    "temp_c_l1": 24.575,
+    "slope_cmin_l1": 0.034,
+    "spread_mv_l1": 10.8,
+    "temp_c_l0": 24.674,
+    "slope_cmin_l0": 0.154,
+    "spread_mv_l0": 10.9,
+    "d_temp_c": 0.144,
+    "d_slope_cmin": -0.124,
+    "d_spread_mv": 0.05,
+    "soc_pct": 39.4,
+    "current_a": 3.162
+  }
+}

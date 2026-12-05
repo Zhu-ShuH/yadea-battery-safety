@@ -3,20 +3,23 @@
 import asyncio
 import logging
 import os
+import secrets
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Annotated, Literal
 
-from fastapi import FastAPI, Request
+from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 
 from . import engine, insights
 from .evaluation import compare
 from .model_connection import ModelConnection
-from .store import OWNER_ROLE, STAFF_ROLE, Store, StoreError
+from .store import Store, StoreError
+from .ticket_access import DEMO, PRIVATE, Employee, TicketAccess
 
 ASSETS = Path(__file__).with_name("static")
 LOG = logging.getLogger(__name__)
@@ -31,11 +34,13 @@ class Input(BaseModel):
 class ReplayRequest(Input):
     scenario: str
     seed: Annotated[int, Field(strict=True, ge=0, le=2**32 - 1)] = engine.DEFAULT_SEED
+    expected_current_id: ShortText | None = None
 
 
 class ReplayControl(Input):
     action: Literal["start", "pause", "resume", "speed", "step"]
     speed: Speed | None = None
+    current_only: bool = False
 
 
 class ModelSettings(Input):
@@ -47,7 +52,7 @@ class ModelSettings(Input):
 
 class TicketAction(Input):
     action: Literal["assign", "review", "close"]
-    request_id: Annotated[str, Field(min_length=1, max_length=100, pattern=r"^[a-zA-Z0-9][a-zA-Z0-9._:-]*$")]
+    request_id: Annotated[str, Field(min_length=1, max_length=100, pattern=r"^[a-zA-Z0-9._:-]+$")]
     site: str | None = None
     outcome: Literal["confirmed", "not_found", "data_issue"] | None = None
     evidence: Annotated[str, Field(max_length=2000)] | None = None
@@ -72,16 +77,6 @@ class ImprovementUpdate(Input):
     result: Annotated[str, Field(max_length=2000)] | None = None
 
 
-class LoginRequest(Input):
-    username: Annotated[str, Field(min_length=1, max_length=100)]
-    password: Annotated[str, Field(min_length=1, max_length=200)]
-
-
-class BindRequest(Input):
-    battery_id: Annotated[str, Field(min_length=1, max_length=100)]
-    replay_id: Annotated[str, Field(min_length=1, max_length=100)] | None = None
-
-
 async def run_clock(store, stopped):
     while not stopped.is_set():
         try:
@@ -97,11 +92,59 @@ async def run_clock(store, stopped):
 
 def create_app(database=None, *, transport=None, auto_tick=True):
     database = database or os.environ.get("BATTERY_DB", "var/battery-demo.sqlite3")
+    analyst_key = os.environ.get("BATTERY_ANALYST_TOKEN", "").encode("utf-8")
+    bearer = HTTPBearer(scheme_name="AnalystAccess", auto_error=False)
+    ticket_access = TicketAccess()
+    staff_bearer = HTTPBearer(scheme_name="EmployeeAccess", auto_error=False)
+    owner_bearer = HTTPBearer(scheme_name="OwnerAccess", auto_error=False)
+
+    def access_mode(request):
+        # A second local process can upgrade the database while this one is open.
+        mode = request.app.state.store.ticket_access_mode()
+        if mode == "roles" and not ticket_access.by_role:
+            raise HTTPException(503, "请使用本数据库的员工岗位配置启动服务。", headers=PRIVATE)
+        return mode
+
+    def require_staff(request: Request, response: Response,
+                      credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(staff_bearer)]):
+        response.headers.update(PRIVATE)
+        if access_mode(request):
+            return ticket_access.authorize(credentials, "staff")
+        return DEMO
+
+    StaffIdentity = Annotated[Employee, Depends(require_staff)]
+
+    def allow(*roles):
+        def check(employee: StaffIdentity):
+            employee.require(*roles)
+        return [Depends(check)]
+
+    def control_access(employee: StaffIdentity):
+        employee.require_control()
+
+    def owner_batteries(request: Request, response: Response,
+                       credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(owner_bearer)]):
+        access_mode(request)
+        response.headers.update(PRIVATE)
+        return ticket_access.authorize(credentials, "owner")
+
+    def require_analyst(request: Request, credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)]):
+        if access_mode(request) == "roles":
+            employee = ticket_access.authorize(credentials, "staff")
+            employee.require("analysis")
+            return
+        if credentials is not None and not analyst_key:
+            raise HTTPException(503, "分析岗凭据尚未配置，请由服务负责人启用分析岗访问。", headers=PRIVATE)
+        if credentials is None or not secrets.compare_digest(credentials.credentials.encode("utf-8"), analyst_key):
+            raise HTTPException(401, "请提供有效的分析岗访问凭据。",
+                                headers={**PRIVATE, "WWW-Authenticate": 'Bearer realm="battery-analyst"'})
 
     @asynccontextmanager
     async def lifespan(application):
         store = await asyncio.to_thread(Store, database)
         application.state.store = store
+        if ticket_access.employees:
+            store.ticket_access_mode("roles" if ticket_access.by_role else "1")
         application.state.model = ModelConnection(store, transport)
         stopped = asyncio.Event()
         clock = asyncio.create_task(run_clock(store, stopped)) if auto_tick else None
@@ -118,7 +161,7 @@ def create_app(database=None, *, transport=None, auto_tick=True):
 
     @application.exception_handler(StoreError)
     async def application_error(_request, error):
-        return JSONResponse(status_code=error.code, content={"detail": str(error)})
+        return JSONResponse(status_code=error.code, content={"detail": str(error)}, headers=PRIVATE)
 
     @application.exception_handler(RequestValidationError)
     async def invalid_input(request, error):
@@ -130,43 +173,59 @@ def create_app(database=None, *, transport=None, auto_tick=True):
     def get_store(request):
         return request.app.state.store
 
-    def require_session(request: Request, *, role: str | None = None) -> dict:
-        """校验会话，可选限制角色。无会话/过期返回 401，角色不符返回 403。"""
-        token = (request.headers.get("authorization") or "").removeprefix("Bearer ").strip()
-        if not token:
-            raise StoreError(401, "缺少登录会话")
-        user = get_store(request)._session_user(token)
-        if role is not None and user["role"] != role:
-            raise StoreError(403, "当前账号无权访问该接口")
-        return user
-
-    def require_owner(request: Request) -> dict:
-        return require_session(request, role=OWNER_ROLE)
-
-    def require_staff(request: Request) -> dict:
-        return require_session(request, role=STAFF_ROLE)
-
     api = "/api/battery"
+    staff = APIRouter(prefix=api, dependencies=[Depends(require_staff)])
+    owner = APIRouter(prefix="/api/owner")
 
-    @application.get(api + "/state")
-    def state(request: Request, battery_id: str | None = None, replay_id: str | None = None):
+    @owner.get("/overview")
+    def owner_overview(request: Request, batteries: Annotated[tuple[str, ...], Depends(owner_batteries)]):
+        return get_store(request).owner_overview(batteries)
+
+    @owner.post("/events/{event_id}/request")
+    def owner_request(event_id: str, request: Request,
+                      batteries: Annotated[tuple[str, ...], Depends(owner_batteries)]):
+        return get_store(request).owner_request(batteries, event_id)
+
+    @owner.get("/tickets/{ticket_id}")
+    def owner_ticket(ticket_id: str, request: Request,
+                     batteries: Annotated[tuple[str, ...], Depends(owner_batteries)]):
+        return get_store(request).owner_ticket(batteries, ticket_id)
+
+    @staff.get("/session")
+    def session(employee: StaffIdentity):
+        return employee.public()
+
+    @staff.get("/state")
+    def state(request: Request, employee: StaffIdentity, battery_id: str | None = None, replay_id: str | None = None):
+        if employee.role not in ("analysis", "demo"):
+            return get_store(request).workbench_state(battery_id, replay_id, site=employee.site,
+                                                      controls=employee.can_control_replay)
         view = get_store(request).state(battery_id, replay_id)
         view["model_available"] = request.app.state.model.public()["configured"]
         return view
 
-    @application.get(api + "/model")
+    @application.get(api + "/prediction", dependencies=[Depends(require_analyst)])
+    def prediction(
+        request: Request, replay_id: str, battery_id: str,
+        window_index: Annotated[int | None, Query(ge=0, description="零基已提交窗口号，默认取最新窗口")] = None,
+    ):
+        """从同一模拟回放的三个连续充电窗估计未来 120 秒的严重事件概率。"""
+        result = get_store(request).prediction(replay_id, battery_id, as_of_window=window_index)
+        return JSONResponse(result, headers=PRIVATE)
+
+    @staff.get("/model", dependencies=allow())
     def model(request: Request):
         return request.app.state.model.public()
 
-    @application.put(api + "/model")
+    @staff.put("/model", dependencies=allow())
     def save_model(request: Request, body: ModelSettings):
         return request.app.state.model.save(body.endpoint, body.protocol, body.model, body.token)
 
-    @application.delete(api + "/model")
+    @staff.delete("/model", dependencies=allow())
     def clear_model(request: Request):
         return request.app.state.model.clear()
 
-    @application.post(api + "/model/test")
+    @staff.post("/model/test", dependencies=allow())
     def test_model(request: Request):
         sample = {
             "severity": "red", "mode": "charge", "cause": "charge_dual_signal",
@@ -176,132 +235,80 @@ def create_app(database=None, *, transport=None, auto_tick=True):
         reply = insights.explain(sample, request.app.state.model.transport(), use_environment=False)
         return {"ok": reply["mode"] == "cloud", **{key: reply[key] for key in ("mode", "reason", "message")}}
 
-    @application.post(api + "/replays", status_code=201)
+    @staff.post("/replays", status_code=201, dependencies=[Depends(control_access)])
     def create_replay(request: Request, body: ReplayRequest):
-        return get_store(request).create_replay(body.scenario, body.seed)
+        return get_store(request).create_replay(body.scenario, body.seed, expected_current_id=body.expected_current_id)
 
-    @application.post(api + "/replays/{replay_id}/control")
+    @staff.post("/replays/{replay_id}/control", dependencies=[Depends(control_access)])
     def control(request: Request, replay_id: str, body: ReplayControl):
         if body.action == "speed" and body.speed is None:
             raise StoreError(422, "请提供回放倍速")
-        return get_store(request).control(replay_id, body.action, body.speed)
+        return get_store(request).control(replay_id, body.action, body.speed, current_only=body.current_only)
 
-    @application.get(api + "/events/{event_id}")
-    def event(request: Request, event_id: str):
-        return get_store(request).event(event_id)
+    @staff.get("/events/{event_id}", dependencies=allow("analysis", "service"))
+    def event(request: Request, event_id: str, employee: StaffIdentity):
+        return get_store(request).event(event_id, site=employee.site)
 
-    @application.get(api + "/events/{event_id}/explain")
-    def explain(request: Request, event_id: str):
+    @staff.get("/events/{event_id}/explain", dependencies=allow("analysis", "service"))
+    def explain(request: Request, event_id: str, employee: StaffIdentity):
         return insights.explain(
-            get_store(request).event(event_id), request.app.state.model.transport(), use_environment=False
+            get_store(request).event(event_id, site=employee.site), request.app.state.model.transport(), use_environment=False
         )
 
-    @application.post(api + "/events/{event_id}/request")
+    @staff.post("/events/{event_id}/request", dependencies=allow())
     def request_review(request: Request, event_id: str):
         return get_store(request).request_ticket(event_id)
 
-    @application.get(api + "/tickets")
-    def tickets(request: Request, replay_id: str | None = None):
-        return get_store(request).tickets(replay_id)
+    @staff.get("/tickets", dependencies=allow("service"))
+    def tickets(request: Request, employee: StaffIdentity, replay_id: str | None = None, scope: Literal["replay", "all"] = "replay"):
+        if replay_id is not None and scope == "all":
+            raise StoreError(422, "请按单次回放或全部回放查询工单")
+        return get_store(request).tickets(replay_id, all_replays=scope == "all", site=employee.site,
+                                          service_sites=ticket_access.service_sites)
 
-    @application.post(api + "/tickets/{ticket_id}/action")
-    def ticket_action(request: Request, ticket_id: str, body: TicketAction):
+    @staff.post("/tickets/{ticket_id}/action", dependencies=allow("service"))
+    def ticket_action(request: Request, ticket_id: str, body: TicketAction, employee: StaffIdentity):
         if body.request_id == "created" or body.request_id.startswith("upgrade-"):
             raise StoreError(422, "请求 ID 使用了保留前缀")
-        return get_store(request).ticket_action(ticket_id, body.model_dump(exclude_none=True))
+        return get_store(request).ticket_action(ticket_id, body.model_dump(exclude_none=True), site=employee.site,
+                                                service_sites=ticket_access.service_sites)
 
-    @application.get(api + "/quality")
-    def quality(request: Request, replay_id: str | None = None):
-        return get_store(request).quality(replay_id)
+    @staff.get("/quality", dependencies=allow("quality", "engineering"))
+    def quality(request: Request, employee: StaffIdentity, replay_id: str | None = None):
+        return get_store(request).quality(replay_id, summary_only=employee.role == "engineering")
 
-    @application.get(api + "/improvements")
+    @staff.get("/improvements", dependencies=allow("engineering"))
     def improvements(request: Request, replay_id: str | None = None):
         return get_store(request).improvements(replay_id)
 
-    @application.post(api + "/improvements", status_code=201)
-    def create_improvement(request: Request, body: ImprovementCreate):
+    @staff.post("/improvements", status_code=201, dependencies=allow("quality"))
+    def create_improvement(request: Request, body: ImprovementCreate, employee: StaffIdentity):
+        if employee.role == "quality" and "result" in body.model_fields_set:
+            raise HTTPException(403, "复验结论由研发岗在接单后填写。", headers=PRIVATE)
         return get_store(request).create_improvement(body.model_dump())
 
-    @application.patch(api + "/improvements/{improvement_id}")
+    @staff.patch("/improvements/{improvement_id}", dependencies=allow("engineering"))
     def update_improvement(request: Request, improvement_id: str, body: ImprovementUpdate):
         return get_store(request).update_improvement(improvement_id, body.model_dump(exclude_none=True))
 
-    @application.post(api + "/improvements/{improvement_id}/compare")
+    @staff.post("/improvements/{improvement_id}/compare", dependencies=allow("engineering"))
     def compare_rules(request: Request, improvement_id: str):
         store = get_store(request)
         source = store.comparison_input(improvement_id)
         results = compare(source["scenario"], source["seed"])
         return store.save_comparison(improvement_id, results)
 
+    application.include_router(staff)
+    application.include_router(owner)
+
+    @application.get("/owner", include_in_schema=False)
+    def owner_homepage():
+        return FileResponse(ASSETS / "owner.html")
+
+    @application.get("/console", include_in_schema=False)
     @application.get("/", include_in_schema=False)
     def homepage():
         return FileResponse(ASSETS / "index.html")
-
-    # ---- 双入口：车主端 /api/app 与员工后台 /api/console ----
-
-    @application.post("/api/auth/login")
-    def login(request: Request, body: LoginRequest):
-        return get_store(request).login(body.username, body.password)
-
-    @application.post("/api/auth/logout")
-    def logout(request: Request):
-        token = (request.headers.get("authorization") or "").removeprefix("Bearer ").strip()
-        if token:
-            get_store(request).logout(token)
-        return {"ok": True}
-
-    @application.get("/api/app/summary")
-    def owner_summary(request: Request):
-        user = require_owner(request)
-        store = get_store(request)
-        replay_id = request.query_params.get("replay_id")
-        batteries = []
-        for battery_id in store.list_bindings(user["id"]):
-            try:
-                view = store.state(battery_id, replay_id)
-            except StoreError:
-                continue
-            batteries.append({
-                "battery_id": battery_id,
-                "severity": view["selected"]["severity"],
-                "data_status": view["selected"]["data_status"],
-                "latest": view["selected"]["latest"],
-            })
-        return {"user": {"display_name": user["display_name"]}, "batteries": batteries}
-
-    @application.get("/api/app/battery/{battery_id}")
-    def owner_battery(request: Request, battery_id: str):
-        user = require_owner(request)
-        store = get_store(request)
-        store.ensure_binding(user["id"], battery_id)
-        replay_id = request.query_params.get("replay_id")
-        return store.state(battery_id, replay_id)["selected"]
-
-    @application.post("/api/app/bind")
-    def owner_bind(request: Request, body: BindRequest):
-        user = require_owner(request)
-        get_store(request).bind_device(user["id"], body.battery_id, body.replay_id)
-        return {"ok": True, "bindings": get_store(request).list_bindings(user["id"])}
-
-    @application.post("/api/app/request-review/{event_id}")
-    def owner_request_review(request: Request, event_id: str):
-        user = require_owner(request)
-        store = get_store(request)
-        event = store._one("SELECT battery_id FROM events WHERE id=?", (event_id,), "风险事件不存在")
-        store.ensure_binding(user["id"], event["battery_id"])
-        return store.request_ticket(event_id)
-
-    @application.get("/api/console/tickets")
-    def staff_tickets(request: Request):
-        require_staff(request)
-        return get_store(request).tickets(request.query_params.get("replay_id"))
-
-    @application.post("/api/console/tickets/{ticket_id}/action")
-    def staff_ticket_action(request: Request, ticket_id: str, body: TicketAction):
-        require_staff(request)
-        if body.request_id == "created" or body.request_id.startswith("upgrade-"):
-            raise StoreError(422, "请求 ID 使用了保留前缀")
-        return get_store(request).ticket_action(ticket_id, body.model_dump(exclude_none=True))
 
     application.mount("/static", StaticFiles(directory=ASSETS, check_dir=False), name="static")
     return application

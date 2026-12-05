@@ -1,0 +1,120 @@
+{
+  "features": [
+    "temp_c_l2",
+    "slope_cmin_l2",
+    "spread_mv_l2",
+    "temp_c_l1",
+    "slope_cmin_l1",
+    "spread_mv_l1",
+    "temp_c_l0",
+    "slope_cmin_l0",
+    "spread_mv_l0",
+    "d_temp_c",
+    "d_slope_cmin",
+    "d_spread_mv",
+    "soc_pct",
+    "current_a"
+  ],
+  "scaler": {
+    "mean": [
+      25.19363734862966,
+      0.29952198852772427,
+      10.826959847036306,
+      25.363724665391942,
+      0.34117017208412975,
+      11.389196940726553,
+      25.55371701720838,
+      0.3829796048438491,
+      11.99690885914593,
+      0.36007966857871243,
+      0.08345761631612521,
+      1.1699490121096219,
+      43.34614404079009,
+      3.1995583173996187
+    ],
+    "scale": [
+      0.4495567483795796,
+      0.17843111242456583,
+      0.12554431766562843,
+      0.4576822835691636,
+      0.3093602947155582,
+      3.3897748042903943,
+      0.49540246262178356,
+      0.3908857792015442,
+      4.942183088735108,
+      0.2985674027277454,
+      0.48487210894635735,
+      4.944227218584034,
+      3.1624201278916675,
+      0.029727259401678734
+    ]
+  },
+  "coef": [
+    -0.06506353682335038,
+    0.19284910811405023,
+    0.023939598108975415,
+    -0.05200483233781518,
+    0.008762732451200747,
+    0.09259171533866485,
+    0.2337885797310176,
+    0.781047626186699,
+    0.9639548554959267,
+    0.4858842219834026,
+    0.5586836695005657,
+    0.9629484435364979,
+    -0.05887455204082816,
+    0.02102030050938477
+  ],
+  "intercept": -8.208629144795495,
+  "sigmoid": {
+    "input": "decision_function",
+    "coef": 1.0016658382760877,
+    "intercept": 0.14775086050342195
+  },
+  "hyperparameters": {
+    "estimator": "LogisticRegression",
+    "calibration": "Platt sigmoid fitted by L2 LogisticRegression",
+    "solver": "lbfgs",
+    "penalty": "l2",
+    "C": 1.0,
+    "class_weight": null,
+    "fit_intercept": true,
+    "tol": 1e-10,
+    "max_iter": 2000,
+    "scaler": "StandardScaler(with_mean=True, with_std=True)"
+  },
+  "n_iter": {
+    "estimator": 24,
+    "sigmoid": 12
+  },
+  "threshold_selection": "max calibration F1, then recall, then threshold; positive if p >= threshold",
+  "sklearn_version": "1.9.0",
+  "threshold": 0.9875031491475961,
+  "model_id": "p1-logit-v2",
+  "horizon_seconds": 120,
+  "scope": "before_first_observed_red_in_battery_replay",
+  "split_roots": {
+    "train": [
+      20261204,
+      983602854,
+      263780424,
+      872599315,
+      455192962,
+      765474047,
+      926156425
+    ],
+    "calibration": [
+      615108963,
+      625730621
+    ],
+    "test": [
+      526660992,
+      797503066,
+      947836339
+    ]
+  },
+  "input_sha256": {
+    "充电窗口特征表.csv": "ddc5ed481100ad0cd7a5a2e5c7b48acca884c57b110d1da779ce5c77eace722d",
+    "未来120秒事件标签表.csv": "75716646bdcaf3b171312d4ed21caf7fe31c1c837412f72e978b6fd233c67cd1"
+  }
+}
