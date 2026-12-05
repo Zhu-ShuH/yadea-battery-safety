@@ -41,6 +41,19 @@ def at_yellow(client):
     return run, overview["batteries"][0]["event_id"]
 
 
+def test_owner_web_entry_is_separate_from_the_employee_console(enabled):
+    with TestClient(create_app(enabled, auto_tick=False)) as client:
+        page = client.get("/owner")
+        assert page.status_code == 200 and "text/html" in page.headers["content-type"]
+        assert "/static/owner.js" in page.text and "/static/owner.css" in page.text
+        assert "/static/app.js" not in page.text and "/static/prediction.js" not in page.text
+        for asset in ("owner.js", "owner.css"):
+            client.get("/static/" + asset).raise_for_status()
+        console = client.get("/console")
+        assert 'href="/owner"' in console.text and "/static/app.js" in console.text
+        assert client.get(OWNER + "/overview").status_code == 401
+
+
 def test_owner_applies_employee_processes_owner_tracks(enabled):
     with TestClient(create_app(enabled, auto_tick=False)) as client:
         run, event_id = at_yellow(client)

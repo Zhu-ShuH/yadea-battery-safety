@@ -301,6 +301,10 @@ def create_app(database=None, *, transport=None, auto_tick=True):
     application.include_router(staff)
     application.include_router(owner)
 
+    @application.get("/owner", include_in_schema=False)
+    def owner_homepage():
+        return FileResponse(ASSETS / "owner.html")
+
     @application.get("/console", include_in_schema=False)
     @application.get("/", include_in_schema=False)
     def homepage():

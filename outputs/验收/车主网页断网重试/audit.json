@@ -1,0 +1,155 @@
+{
+  "method": "Desktop Chrome mobile viewport (393 x 852), browser context offline, real FastAPI and SQLite",
+  "events": [
+    {
+      "at": "2026-12-05T06:09:46.728Z",
+      "phase": "yellow_window_5",
+      "event": "EV-77C67E305D",
+      "replay": "RP-A1B336B77E",
+      "database": {
+        "tickets": [],
+        "history": []
+      }
+    },
+    {
+      "at": "2026-12-05T06:09:47.360Z",
+      "phase": "owner_authenticated",
+      "summaryTime": "2026/12/05 14:09:47",
+      "viewportWidth": 393
+    },
+    {
+      "at": "2026-12-05T06:09:47.547Z",
+      "phase": "first_browser_post_committed_response_withheld",
+      "path": "/api/owner/events/EV-77C67E305D/request",
+      "firstTicket": "WO-2DF7CDBD2D",
+      "db": {
+        "tickets": [
+          {
+            "id": "WO-2DF7CDBD2D",
+            "event": "EV-77C67E305D",
+            "battery": "A01",
+            "status": "pending"
+          }
+        ],
+        "history": [
+          {
+            "ticket": "WO-2DF7CDBD2D",
+            "action": "create",
+            "request": "created"
+          }
+        ]
+      }
+    },
+    {
+      "at": "2026-12-05T06:09:53.407Z",
+      "phase": "offline_after_poll",
+      "lastSync": "2026/12/05 14:09:47",
+      "message": "网络已断开，当前显示上次成功同步的风险摘要。",
+      "pending": true,
+      "navigatorOnline": false
+    },
+    {
+      "at": "2026-12-05T06:09:53.584Z",
+      "phase": "retry_explicit_same_event_same_ticket",
+      "secondTicket": "WO-2DF7CDBD2D",
+      "posts": 2,
+      "database": {
+        "tickets": [
+          {
+            "id": "WO-2DF7CDBD2D",
+            "event": "EV-77C67E305D",
+            "battery": "A01",
+            "status": "pending"
+          }
+        ],
+        "history": [
+          {
+            "ticket": "WO-2DF7CDBD2D",
+            "action": "create",
+            "request": "created"
+          }
+        ]
+      },
+      "visibleNumber": "WO-2DF7CDBD2D"
+    },
+    {
+      "at": "2026-12-05T06:09:58.495Z",
+      "phase": "staff_action_visible_to_owner",
+      "action": "assign",
+      "status": "assigned",
+      "visibleStatus": "已指派",
+      "id": "WO-2DF7CDBD2D"
+    },
+    {
+      "at": "2026-12-05T06:10:03.501Z",
+      "phase": "staff_action_visible_to_owner",
+      "action": "review",
+      "status": "reviewed",
+      "visibleStatus": "已核查",
+      "id": "WO-2DF7CDBD2D"
+    },
+    {
+      "at": "2026-12-05T06:10:08.508Z",
+      "phase": "staff_action_visible_to_owner",
+      "action": "close",
+      "status": "closed",
+      "visibleStatus": "已结案",
+      "id": "WO-2DF7CDBD2D"
+    },
+    {
+      "at": "2026-12-05T06:10:08.644Z",
+      "phase": "passed",
+      "finalDB": {
+        "tickets": [
+          {
+            "id": "WO-2DF7CDBD2D",
+            "event": "EV-77C67E305D",
+            "battery": "A01",
+            "status": "closed"
+          }
+        ],
+        "history": [
+          {
+            "ticket": "WO-2DF7CDBD2D",
+            "action": "create",
+            "request": "created"
+          },
+          {
+            "ticket": "WO-2DF7CDBD2D",
+            "action": "assign",
+            "request": "owner-web-qa-assign"
+          },
+          {
+            "ticket": "WO-2DF7CDBD2D",
+            "action": "review",
+            "request": "owner-web-qa-review"
+          },
+          {
+            "ticket": "WO-2DF7CDBD2D",
+            "action": "close",
+            "request": "owner-web-qa-close"
+          }
+        ]
+      },
+      "screenshots": [
+        "01-yellow-before-request.png",
+        "02-offline-outcome-unknown.png",
+        "03-retry-same-ticket.png",
+        "04-closed-history.png"
+      ],
+      "ownerPageApiPaths": [
+        "/api/owner/overview",
+        "/api/owner/events/EV-77C67E305D/request",
+        "/api/owner/tickets/WO-2DF7CDBD2D"
+      ],
+      "otherOwnerTicketStatus": 404
+    }
+  ],
+  "shots": [
+    "01-yellow-before-request.png",
+    "02-offline-outcome-unknown.png",
+    "03-retry-same-ticket.png",
+    "04-closed-history.png"
+  ],
+  "browser": "158.0.8127.89"
+}

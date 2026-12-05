@@ -16,11 +16,13 @@ def read_key(prompt, parser):
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="启动电池安全预警演示")
+    parser = argparse.ArgumentParser(
+        description="启动电池安全预警演示。车主网页入口 /owner，员工后台入口 /console，综合演示入口 /。"
+    )
     parser.add_argument("--port", type=int, default=8787, help="本地 HTTP 端口")
     parser.add_argument("--analyst", action="store_true", help="在本次启动时设置分析岗访问凭据")
-    parser.add_argument("--tickets", action="store_true", help="启用安卓车主端与员工售后工单联调")
-    parser.add_argument("--staff-roles", action="store_true", help="用独立的岗位、网点及车主凭据启动双端联调")
+    parser.add_argument("--tickets", action="store_true", help="使用一份员工凭据和独立的车主凭据联调网页工单")
+    parser.add_argument("--staff-roles", action="store_true", help="按员工岗位、网点和绑定电池设置独立凭据，验收车主网页与员工后台")
     parser.add_argument("--owner-batteries", nargs="+", metavar="ID",
                         help="首次交互设置的车主绑定电池，默认 A01")
     config = parser.parse_args()

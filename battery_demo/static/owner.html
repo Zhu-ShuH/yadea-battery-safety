@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#112f2a">
+  <meta name="referrer" content="no-referrer">
+  <title>电安卫士 · 车主服务</title>
+  <link rel="stylesheet" href="/static/styles.css">
+  <link rel="stylesheet" href="/static/owner.css">
+  <script defer src="/static/owner.js"></script>
+</head>
+<body class="owner-page">
+  <div class="owner-app">
+  <a class="skip-link" href="#owner-main">跳转到主内容</a>
+  <header class="owner-mast">
+    <div class="owner-wrap mast-row">
+      <div class="mast-brand"><span class="brand-mark" aria-hidden="true"><span></span></span>
+        <span><strong>电安卫士</strong><small>车主服务 · 模拟数据</small></span>
+      </div>
+      <button type="button" id="sign-out" class="mast-action" hidden>退出登录</button>
+    </div>
+  </header>
+  <main class="owner-wrap" id="owner-main" tabindex="-1">
+    <noscript><p class="notice">请启用浏览器的 JavaScript，以查看电池和工单。</p></noscript>
+    <section id="access" aria-labelledby="access-title">
+      <div class="login-head">
+        <svg class="login-symbol" viewBox="0 0 88 72" fill="none" aria-hidden="true" focusable="false">
+          <g transform="rotate(-12 44 36)" stroke="currentColor" stroke-width="3" stroke-linejoin="round">
+            <rect x="7" y="13" width="65" height="44" rx="9"/>
+            <path d="M73 26h5a3 3 0 0 1 3 3v13a3 3 0 0 1-3 3h-5"/>
+            <path d="m44 20-15 18h11l-4 12 15-19H40z" fill="currentColor" stroke="none"/>
+          </g>
+        </svg>
+        <h1 id="access-title">车主登录</h1>
+        <p class="intro-text">查看电池提醒，申请核查，跟踪办理进度。</p>
+      </div>
+      <form id="owner-form" autocomplete="off">
+        <label for="owner-key">车主访问凭据</label>
+        <input type="password" id="owner-key" required autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="key-help">
+        <p class="hint" id="key-help">使用演示服务为本人电池分配的凭据。</p>
+        <p class="notice" id="login-msg" role="status" hidden></p>
+        <button type="submit" class="button button-primary" id="sign-in">登录</button>
+      </form>
+    </section>
+    <div id="account" hidden>
+      <div class="page-toolbar">
+        <h1 id="page-title" tabindex="-1">我的电池</h1>
+        <button type="button" class="button button-secondary" id="refresh">刷新</button>
+      </div>
+      <p class="notice" id="connection-msg" role="status" hidden></p>
+      <div id="overview">
+        <p id="sync-line" class="sync-line">风险摘要上次同步 <time id="summary-time"></time></p>
+        <section class="pending-panel" id="pending-panel" aria-labelledby="pending-title" hidden>
+          <h2 id="pending-title">申请结果待确认</h2>
+          <p>尚未收到工单回执。恢复连接后可重试原申请。</p>
+          <div id="retry-list"></div>
+        </section>
+        <section id="packs-section" class="owner-section" aria-labelledby="packs-title">
+          <h2 id="packs-title">已绑定电池</h2>
+          <div class="pack-list" id="pack-list"></div>
+        </section>
+        <section class="owner-section" aria-labelledby="tickets-title">
+          <div class="section-head">
+            <h2 id="tickets-title">最近工单</h2>
+            <button type="button" id="all-tickets" hidden>查看全部</button>
+          </div>
+          <div class="ticket-list" id="ticket-list"></div>
+        </section>
+      </div>
+      <div id="detail" hidden>
+        <button type="button" class="back-button" id="back">返回我的电池</button>
+        <section class="detail-card">
+          <div class="detail-heading">
+            <div><p class="hint">工单号</p><h2 id="detail-id"></h2></div>
+            <strong class="stage" id="detail-stage"></strong>
+          </div>
+          <p class="hint" id="detail-battery"></p>
+          <h3>办理进度</h3>
+          <ol class="timeline" id="timeline"></ol>
+        </section>
+      </div>
+    </div>
+  </main>
+  <nav class="owner-nav" id="owner-nav" aria-label="车主导航" hidden>
+    <button type="button" id="nav-batteries" aria-current="page">
+      <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="2" y="6" width="17.5" height="12" rx="3"/><path d="M22 10v4m-10-6-3.6 4.7h4.4L10 16"/>
+      </svg>电池
+    </button>
+    <button type="button" id="nav-tickets">
+      <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M6 3h12a1 1 0 0 1 1 1v17l-3-1.8-4 1.8-4-1.8L5 21V4a1 1 0 0 1 1-1Z"/><path d="M9 8h6m-6 4h5"/>
+      </svg>工单
+    </button>
+  </nav>
+  </div>
+</body>
+</html>
