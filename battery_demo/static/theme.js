@@ -40,17 +40,25 @@
     }
   }
 
-  function apply() {
+  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+  let themeTransitionTimer = 0;
+
+  function apply(animate = false) {
     const dark = resolved();
+    if (animate && !reduceMotion.matches) {
+      root.classList.add("theme-transitioning");
+      window.clearTimeout(themeTransitionTimer);
+      themeTransitionTimer = window.setTimeout(() => root.classList.remove("theme-transitioning"), 220);
+    }
     root.dataset.theme = dark ? "dark" : "light";
     root.dataset.themeMode = mode;
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute("content", dark ? "#0e1614" : "#eef3f1");
+    if (meta) meta.setAttribute("content", dark ? "#070b12" : "#f1f5f9");
     renderSwitches();
     window.dispatchEvent(new CustomEvent("dianan:themechange", { detail: { dark, mode } }));
   }
 
-  apply();
+  apply(false);
 
   /* 脚本在 <head> 内执行，此时页面还没有主题按钮，DOM 就绪后再渲染一次。 */
   if (document.readyState === "loading") {
@@ -60,9 +68,9 @@
   }
 
   if (media.addEventListener) {
-    media.addEventListener("change", () => { if (mode === "system") apply(); });
+    media.addEventListener("change", () => { if (mode === "system") apply(true); });
   } else if (media.addListener) {
-    media.addListener(() => { if (mode === "system") apply(); });
+    media.addListener(() => { if (mode === "system") apply(true); });
   }
 
   window.diananTheme = {
@@ -71,7 +79,7 @@
     set(next) {
       mode = next === "light" || next === "dark" || next === "system" ? next : "system";
       try { localStorage.setItem(KEY, mode); } catch (error) { /* 忽略 */ }
-      apply();
+      apply(true);
     },
     toggle() { this.set(resolved() ? "light" : "dark"); },
     cycle() {

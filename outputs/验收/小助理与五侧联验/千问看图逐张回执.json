@@ -1,0 +1,235 @@
+[
+  {
+    "file": "0",
+    "status": "ready",
+    "fields": [
+      [
+        "仪表中央读数（待核对）",
+        "105",
+        ""
+      ]
+    ],
+    "text": [
+      "105",
+      "19589",
+      "9:58",
+      "km/h",
+      "ODO"
+    ],
+    "vision": {
+      "model": "qwen3-vl-plus",
+      "readings": [
+        {
+          "label": "速度",
+          "value": "105",
+          "unit": "km/h"
+        },
+        {
+          "label": "转速",
+          "value": "8",
+          "unit": "rpm"
+        },
+        {
+          "label": "总里程",
+          "value": "19589",
+          "unit": "km"
+        }
+      ]
+    }
+  },
+  {
+    "file": "1",
+    "status": "unreadable",
+    "fields": [],
+    "text": [
+      "km/h",
+      "100",
+      "120",
+      "20",
+      "60",
+      "40"
+    ],
+    "vision": {
+      "model": "qwen3-vl-plus",
+      "readings": [
+        {
+          "label": "速度",
+          "value": "0",
+          "unit": "km/h"
+        },
+        {
+          "label": "总里程",
+          "value": "169279",
+          "unit": "km"
+        },
+        {
+          "label": "挡位",
+          "value": "1",
+          "unit": ""
+        }
+      ]
+    }
+  },
+  {
+    "file": "2",
+    "status": "unreadable",
+    "fields": [],
+    "text": [
+      "180",
+      "60",
+      "300.2",
+      "ECO",
+      "km/h",
+      "A"
+    ],
+    "vision": {
+      "model": "qwen3-vl-plus",
+      "readings": [
+        {
+          "label": "速度",
+          "value": "0",
+          "unit": "km/h"
+        },
+        {
+          "label": "转速",
+          "value": "1000",
+          "unit": "rpm"
+        },
+        {
+          "label": "总里程",
+          "value": "99900",
+          "unit": "km"
+        },
+        {
+          "label": "小计里程",
+          "value": "300.2",
+          "unit": "km"
+        }
+      ]
+    }
+  },
+  {
+    "file": "3",
+    "status": "unreadable",
+    "fields": [],
+    "text": [],
+    "vision": {
+      "model": "qwen3-vl-plus",
+      "readings": [
+        {
+          "label": "速度",
+          "value": "0",
+          "unit": "km/h"
+        },
+        {
+          "label": "总里程",
+          "value": "23145",
+          "unit": "km"
+        }
+      ]
+    }
+  },
+  {
+    "file": "4",
+    "status": "unreadable",
+    "fields": [],
+    "text": [],
+    "vision": {
+      "model": "qwen3-vl-plus",
+      "readings": []
+    }
+  },
+  {
+    "file": "5",
+    "status": "unreadable",
+    "fields": [],
+    "text": [
+      "55",
+      "mph",
+      "rpm",
+      "TEMP",
+      "25",
+      "35"
+    ],
+    "vision": {
+      "model": "qwen3-vl-plus",
+      "readings": [
+        {
+          "label": "速度",
+          "value": "0",
+          "unit": "mph"
+        },
+        {
+          "label": "总里程",
+          "value": "5654",
+          "unit": "mi"
+        },
+        {
+          "label": "小计里程",
+          "value": "36",
+          "unit": "mi"
+        },
+        {
+          "label": "转速",
+          "value": "0",
+          "unit": "rpm"
+        }
+      ]
+    }
+  },
+  {
+    "file": "tilt",
+    "status": "unreadable",
+    "fields": [],
+    "text": [
+      "mph",
+      "55"
+    ],
+    "vision": {
+      "model": "qwen3-vl-plus",
+      "readings": [
+        {
+          "label": "速度",
+          "value": "0",
+          "unit": "mph"
+        },
+        {
+          "label": "总里程",
+          "value": "5654.2",
+          "unit": "mi"
+        },
+        {
+          "label": "小计里程",
+          "value": "36.5",
+          "unit": "mi"
+        },
+        {
+          "label": "转速",
+          "value": "1000",
+          "unit": "rpm"
+        }
+      ]
+    }
+  },
+  {
+    "file": "blur",
+    "status": "unreadable",
+    "fields": [],
+    "text": [],
+    "vision": {
+      "model": "qwen3-vl-plus",
+      "readings": [
+        {
+          "label": "速度",
+          "value": "0",
+          "unit": "mph"
+        },
+        {
+          "label": "转速",
+          "value": "0",
+          "unit": "rpm"
+        }
+      ]
+    }
+  }
+]

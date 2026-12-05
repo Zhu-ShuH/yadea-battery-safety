@@ -1,0 +1,16 @@
+{
+  "preview": "http://127.0.0.1:8809",
+  "owner_path": "/owner",
+  "staff_path": "/console",
+  "medium": {
+    "model": "MX-300",
+    "rated_voltage": "48",
+    "capacity": "12.8"
+  },
+  "heavy": {},
+  "real_screen": {
+    "display_percent": "95",
+    "meaning": "仪表百分比，待车主核对"
+  },
+  "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36"
+}

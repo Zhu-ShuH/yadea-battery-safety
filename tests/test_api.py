@@ -13,6 +13,39 @@ from battery_demo.store import Store
 API = "/api/battery"
 
 
+def test_qwen_distinguishes_reply_format_from_network_failure():
+    import json
+    from battery_demo.qwen_vision import parse_readings
+    from battery_demo.store import StoreError
+    def envelope(content):
+        return json.dumps({"choices": [{"message": {"content": content}}]}).encode()
+    reply = parse_readings(envelope('```json\n{"readings":[{"kind":"number","value":42}]}\n```'))
+    assert reply == [{"label": "可见数字", "value": "42", "unit": ""}]
+    with pytest.raises(StoreError, match="HTTP 200"):
+        parse_readings(envelope("回复不符合结构"))
+
+
+def test_qwen_config_requires_successful_image_probe_and_never_returns_key(tmp_path, monkeypatch):
+    from battery_demo import qwen_vision
+    from battery_demo.attachments import problem
+
+    with TestClient(create_app(tmp_path / "vision.db", auto_tick=False)) as client:
+        url = API + "/qwen"
+        cfg = {"region": "beijing", "model": "qwen3-vl-plus", "key": "sample-credential"}
+        assert not client.get(url).json()["configured"]
+        monkeypatch.setattr(qwen_vision, "test_key", lambda cfg: None)
+        response = client.put(url, json=cfg)
+        assert response.json()["configured"] and cfg["key"] not in response.text
+
+        def reject(cfg):
+            raise problem(502, "百炼鉴权失败")
+
+        monkeypatch.setattr(qwen_vision, "test_key", reject)
+        assert client.put(url, json={**cfg, "region": "us"}).status_code == 502
+        assert client.get(url).json()["region"] == "beijing"
+        assert not client.delete(url).json()["configured"]
+
+
 def get(client, path):
     response = client.get(API + path)
     assert response.status_code == 200, response.text

@@ -6,10 +6,11 @@ const predictionPanel = createAnalysisPrediction(content);
 const controls = byId("view-controls");
 const enumViews = {
   user: ["用户端", "我的电池", "查看电池状态、风险提醒及服务进度。"],
-  analysis: ["智能分析端", "风险研判", "结合遥测窗口和知识条目，核对告警依据。"],
-  service: ["售后服务端", "售后核查", "指派核查站点，登记现场证据和处理结果。"],
-  quality: ["企业质量端", "批次风险", "按同型号、固件和工况比较批次异常率。"],
-  engineering: ["研发制造端", "研发改进", "把质量线索转成改进记录，在相同场景下比较检出表现。"],
+  analysis: ["智能分析端", "风险研判", "结合遥测窗口、三模型影子预测和知识条目，核对告警并交接售后。"],
+  service: ["售后服务端", "售后核查", "按优先级指派/改派核查站点，处理车主反馈与分析线索并登记结果。"],
+  quality: ["企业质量端", "批次风险", "按同型号、固件和工况比较批次异常率与售后结论分布，跟踪研发改进闭环。"],
+  engineering: ["研发制造端", "研发改进", "管理改进单、运行自定义参数沙盒与扩展压力复验，查看模型盲测看板。"],
+  admin: ["平台运维", "运维与配置中心", "配置雅迪云模型接入、查看运行健康状态并核实外部数据导入。"],
 };
 const labels = {
   normal: "无活动预警", yellow: "风险预警", red: "高风险预警", unknown: "数据不足",
@@ -18,8 +19,14 @@ const labels = {
   charge: "充电", charging: "充电", idle: "静置", discharge: "放电", driving: "骑行",
   running: "运行中", paused: "已暂停", complete: "回放完成", waiting: "待回放",
   valid: "数据有效", insufficient: "数据不足", active: "持续", resolved: "已解除",
-  assign: "指派站点", review: "登记核查", close: "关闭工单", create: "建立工单", request: "发起核查",
-  signal: "批次线索", suspected: "待调查", open: "待调查", observed: "已观测",
+  assign: "指派站点", reassign: "改派站点", review: "登记核查", close: "关闭工单",
+  create: "建立工单", reopen: "红警重开", request: "发起核查",
+  risk_upgrade: "告警升红", recheck: "升红后重新核查", link_feedback: "收录反馈",
+  received: "已收到", deferred: "暂缓", not_reproduced: "现场未复现", insufficient_data: "数据不足，结论待定",
+  signal: "批次线索", suspected: "待调查", open: "待处理", verified: "已复验", archived: "已归档",
+  observed: "已观测", acknowledged: "调度已接收", dismissed: "已忽略",
+  rule: "规则告警", owner: "车主申请", analyst: "分析岗提报", feedback: "车主反馈转单",
+  simulation: "本地仿真", imported: "外部导入",
 };
 const app = {
   route: { view: "user" }, batteryId: null, data: null, dataError: false,
@@ -242,8 +249,8 @@ function renderReplay() {
   const speed = byId("speed");
   const reset = byId("reset");
   const replay = app.data?.replay;
-  const canControl = app.session?.can_control_replay === true && !app.route.replay;
-  document.querySelector(".replay").hidden = !replay || Boolean(app.session?.site);
+  const canControl = app.session?.can_control_replay === true && !app.route.replay && !isImportDesk();
+  document.querySelector(".replay").hidden = !replay || Boolean(app.session?.site) || app.route.view === "admin" || isImportDesk();
   document.querySelector(".replay-field").hidden = !canControl;
   document.querySelector(".replay-controls").hidden = !canControl;
   const locked = !canControl || !replay || app.replayBusy || app.dataError;
@@ -485,19 +492,60 @@ function drawChart(canvas, windows, replay) {
     }
     if (segment.length) segments.push(segment);
     for (const points of segments) {
+      const traceSmooth = () => {
+        ctx.moveTo(points[0][0], points[0][1]);
+        for (let idx = 1; idx < points.length; idx++) {
+          const prev = points[idx - 1], curr = points[idx];
+          const midX = (prev[0] + curr[0]) / 2, midY = (prev[1] + curr[1]) / 2;
+          ctx.quadraticCurveTo(prev[0], prev[1], midX, midY);
+        }
+        const tail = points.at(-1);
+        ctx.lineTo(tail[0], tail[1]);
+      };
       if (trace.area && points.length > 1) {
-        ctx.beginPath(); ctx.moveTo(points[0][0], graph.bottom);
-        points.forEach(([px, py]) => ctx.lineTo(px, py));
-        ctx.lineTo(points.at(-1)[0], graph.bottom); ctx.closePath();
-        ctx.fillStyle = trace.area; ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(points[0][0], graph.bottom);
+        ctx.lineTo(points[0][0], points[0][1]);
+        for (let idx = 1; idx < points.length; idx++) {
+          const prev = points[idx - 1], curr = points[idx];
+          ctx.quadraticCurveTo(prev[0], prev[1], (prev[0] + curr[0]) / 2, (prev[1] + curr[1]) / 2);
+        }
+        const tail = points.at(-1);
+        ctx.lineTo(tail[0], tail[1]);
+        ctx.lineTo(tail[0], graph.bottom);
+        ctx.closePath();
+        const grad = ctx.createLinearGradient(0, graph.top, 0, graph.bottom);
+        grad.addColorStop(0, trace.area);
+        grad.addColorStop(1, "rgba(0, 0, 0, 0)");
+        ctx.fillStyle = grad;
+        ctx.fill();
       }
+      ctx.save();
       ctx.beginPath();
-      points.forEach(([px, py], index) => index ? ctx.lineTo(px, py) : ctx.moveTo(px, py));
-      ctx.strokeStyle = trace.ink; ctx.lineWidth = 2; ctx.lineJoin = "round"; ctx.stroke();
+      traceSmooth();
+      ctx.strokeStyle = trace.ink;
+      ctx.lineWidth = 2.4;
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      ctx.shadowColor = trace.ink;
+      ctx.shadowBlur = 7;
+      ctx.stroke();
+      ctx.restore();
       const dots = points.length <= 8 ? points : [points.at(-1)];
       for (const [px, py] of dots) {
-        ctx.beginPath(); ctx.arc(px, py, 2.5, 0, Math.PI * 2);
+        ctx.beginPath(); ctx.arc(px, py, 2.8, 0, Math.PI * 2);
         ctx.fillStyle = trace.ink; ctx.fill();
+      }
+      const tail = points.at(-1);
+      if (tail) {
+        ctx.save();
+        ctx.beginPath(); ctx.arc(tail[0], tail[1], 7, 0, Math.PI * 2);
+        ctx.fillStyle = trace.area || palette.fill;
+        ctx.fill();
+        ctx.beginPath(); ctx.arc(tail[0], tail[1], 3.4, 0, Math.PI * 2);
+        ctx.fillStyle = trace.ink;
+        ctx.fill();
+        ctx.restore();
       }
     }
   }
@@ -524,6 +572,15 @@ function analysisPanel(pack, details, eventId = selectedEventId()) {
   const evidence = getList(event.windows);
   const model = explain?.mode === "cloud";
   const insightBadge = !explain ? "" : status(model ? "normal" : "unknown", model ? "模型辅助解释" : "本地证据解释");
+  const canRequest = app.route.view === "analysis" && (mayView("service") || app.session?.role === "analysis");
+  const handoffControl = !canRequest ? "" : hasValue(event.ticket_id)
+    ? `<div class="form-actions">${mayView("service") ? `<a class="button button-secondary" href="${caseRoute}">查看关联工单</a>` : `<span class="board-pill">已关联工单 ${shown(event.ticket_id)}</span>`}</div>`
+    : event.status === "active"
+      ? `<form class="form-stack subblock" data-form="analyst-request" data-event="${escapeText(event.id)}">
+          <label class="form-field"><span>分析交接备注（选填）</span><input name="note" maxlength="400" placeholder="说明关键异常窗口或建议重点排查点"></label>
+          <div class="form-actions"><button type="submit" class="button button-primary">提报售后核查</button></div>
+          <p class="form-message" role="status" hidden></p>
+        </form>` : "";
   return `${selector}<div class="split-grid analysis-grid">
     <div class="stack-grid">
       <section class="panel">
@@ -533,9 +590,7 @@ function analysisPanel(pack, details, eventId = selectedEventId()) {
       const trigger = event.trigger;
       return trigger ? `升温 ${fixed(trigger.slope, 1)} °C/min · 压差 ${fixed(trigger.spread, 1)} mV` : fieldValue(event.cause);
     })()], ["事件编号", idBadge(event.id)]])}
-        ${mayView("service") && app.route.view === "analysis" ? `<div class="form-actions">${hasValue(event.ticket_id) ?
-          `<a class="button button-secondary" href="${caseRoute}">查看关联工单</a>` :
-          event.status === "active" ? `<button type="button" class="button button-primary" data-command="request-ticket" data-event="${escapeText(event.id)}">发起售后核查</button>` : ""}</div>` : ""}
+        ${handoffControl}
       </section>
       <section class="panel">
         ${panelTitle("告警时间线")}
@@ -572,30 +627,58 @@ function ticketRoute(ticket) {
   return routeHref("service", { ticket: ticket.id });
 }
 
+const DEFAULT_CHECKLIST = [
+  "核对充电器规格与供电接口温度是否异常",
+  "复测电池包外观（鼓包/变形/异味/受潮）与接头紧固",
+  "核对 BMS 单体压差与温升历史曲线及探头读数",
+  "完成安全静置观察并向车主告知后续使用建议",
+];
+
+function slaBadge(ticket) {
+  if (ticket.status === "closed") return "";
+  const created = Date.parse(ticket.created_at);
+  if (!Number.isFinite(created)) return "";
+  const mins = Math.max(0, Math.floor((Date.now() - created) / 60000));
+  const urgent = ticket.owner_urgency === "涉及安全，请尽快处理";
+  const red = ticket.rule_severity === "red";
+  const badge = ticket.status === "pending" && red ? "规则红警待派" : urgent ? "车主紧急反馈" : "已候";
+  return `<span class="sla-tag${red || urgent ? " is-urgent" : ""}">${badge} ${mins}分</span>`;
+}
+
 function ticketForm(ticket, sites) {
-  const data = `data-form="ticket" data-ticket="${escapeText(ticket.id)}"`;
+  const data = `data-form="ticket" data-ticket="${escapeText(ticket.id)}" data-revision="${ticket.risk_revision}"`;
   if (ticket.status === "pending" && !app.session?.site) {
     if (!sites.length) return '<p class="empty-inline">暂无配置办理账号的服务站，暂时无法指派。</p>';
     return `<form class="form-stack subblock" ${data} data-action="assign">
-      <label class="form-field"><span>核查站点</span><select name="site" required><option value="">选择站点</option>
-        ${sites.map((site) => `<option value="${escapeText(site.id)}">${shown(site.label)}</option>`).join("")}</select></label>
+      <label class="form-field"><span>核查站点（含当前在办单量）</span><select name="site" required><option value="">选择站点</option>
+        ${sites.map((site) => `<option value="${escapeText(site.id)}">${shown(site.label)} · 在办 ${shown(site.active_count ?? 0)} 单</option>`).join("")}</select></label>
       <div class="form-actions"><button class="button button-primary" type="submit">指派工单</button></div>
       <p class="form-message" role="status" hidden></p>
     </form>`;
   }
   if (ticket.status === "assigned") {
-    return `<form class="form-stack subblock" ${data} data-action="review">
+    const otherSites = !app.session?.site ? sites.filter(s => !equalId(s.id, ticket.site)) : [];
+    const reassignBlock = otherSites.length ? `<form class="form-stack subblock" ${data} data-action="reassign">
+      <label class="form-field"><span>受控改派站点（调度专用，写入审计轨迹）</span><select name="site" required><option value="">选择改派站点</option>
+        ${otherSites.map((site) => `<option value="${escapeText(site.id)}">${shown(site.label)} · 在办 ${shown(site.active_count ?? 0)} 单</option>`).join("")}</select></label>
+      <div class="form-actions"><button class="button button-secondary" type="submit">确认改派</button></div>
+      <p class="form-message" role="status" hidden></p>
+    </form>` : "";
+    const checksHtml = `<div class="form-field"><span>现场核查清单（勾选已核实项）</span><div class="checklist-box">${DEFAULT_CHECKLIST.map(item => `<label class="check-inline"><input type="checkbox" name="checklist" value="${escapeText(item)}"><span>${escapeText(item)}</span></label>`).join("")}</div></div>`;
+    return `${reassignBlock}<form class="form-stack subblock" ${data} data-action="review">
       <label class="form-field"><span>核查结论</span><select name="outcome" required><option value="">选择结论</option>
         <option value="confirmed">核查确认</option><option value="not_found">未复现</option><option value="data_issue">数据问题</option></select></label>
-      <label class="form-field"><span>检查证据</span><textarea name="evidence" required maxlength="2000" placeholder="记录工况、复测读数或故障码"></textarea></label>
-      <label class="form-field"><span>处理措施</span><textarea name="measure" required maxlength="2000" placeholder="填写已执行措施及复测安排"></textarea></label>
+      ${checksHtml}
+      <label class="form-field"><span>内部检查证据（仅后台可见，严禁向车主透传）</span><textarea name="evidence" required maxlength="2000" placeholder="记录工况、复测读数或故障码"></textarea></label>
+      <label class="form-field"><span>内部处理措施</span><textarea name="measure" required maxlength="2000" placeholder="填写已执行措施及复测安排"></textarea></label>
+      <label class="form-field"><span>对车主公开处理说明（选填，经核查后车主可见）</span><textarea name="public_summary" maxlength="500" placeholder="例如：已完成现场检测与接口复紧，建议近期避免高温暴晒充电"></textarea></label>
       <div class="form-actions"><button class="button button-primary" type="submit">登记核查结果</button></div>
       <p class="form-message" role="status" hidden></p>
     </form>`;
   }
   if (ticket.status === "reviewed") {
     return `<form class="form-stack subblock" ${data} data-action="close">
-      <p class="empty-inline">确认现场证据和处理措施后结案。</p>
+      <p class="empty-inline">确认现场证据、对外说明和处理措施后结案。</p>
       <div class="form-actions"><button class="button button-primary" type="submit">结案归档</button></div>
       <p class="form-message" role="status" hidden></p>
     </form>`;
@@ -603,55 +686,165 @@ function ticketForm(ticket, sites) {
   return "";
 }
 
-function serviceQueue(tickets, selectedId) {
+function serviceQueue(tickets, selectedId, sites = []) {
   const refreshButton = '<button type="button" class="button button-secondary" data-command="refresh-tickets">刷新队列</button>';
   const scope = app.session?.site ? "本网点" : "全部回放";
-  return panelTitle("核查队列", `${scope} · ${tickets.filter(t => t.status !== "closed").length} 单处理中，共 ${tickets.length} 单。`, refreshButton) +
-    table(["电池 / 工单", "风险", "状态", "办理"], tickets.map(ticket => ({
+  const q = queueFilters.text.trim().toLowerCase();
+  const filtered = tickets.filter(t =>
+    (!q || [t.id, t.battery_id, t.batch, t.analysis_note].join(" ").toLowerCase().includes(q))
+    && (!queueFilters.status || t.status === queueFilters.status)
+    && (!queueFilters.severity || (queueFilters.severity === "urgent" ? t.owner_urgency === "涉及安全，请尽快处理" :
+      (t.rule_severity || "none") === queueFilters.severity))
+    && (!queueFilters.site || (queueFilters.site === "unassigned" ? !t.site : t.site === queueFilters.site))
+  ).sort((a, b) => ticketPriority(a) - ticketPriority(b));
+  const filtersHtml = `<div class="queue-filters">
+    <input id="queue-search" aria-label="搜索工单" placeholder="搜单号 / 电池" value="${escapeText(queueFilters.text)}">
+    <select id="queue-status" aria-label="工单状态">${[["", "全部状态"], ["pending", "待指派"], ["assigned", "待核查"], ["reviewed", "已核查"], ["closed", "已关闭"]].map(([v, t]) => `<option value="${v}" ${queueFilters.status === v ? "selected" : ""}>${t}</option>`).join("")}</select>
+    <select id="queue-severity" aria-label="提醒来源">${[["", "全部提醒"], ["red", "规则红警"], ["yellow", "规则黄警"], ["urgent", "车主紧急反馈"], ["none", "无规则告警"]].map(([v, t]) => `<option value="${v}" ${queueFilters.severity === v ? "selected" : ""}>${t}</option>`).join("")}</select>
+    ${!app.session?.site ? `<select id="queue-site" aria-label="站点筛选"><option value="">全部站点</option><option value="unassigned" ${queueFilters.site === "unassigned" ? "selected" : ""}>未指派</option>${sites.map(s => `<option value="${escapeText(s.id)}" ${queueFilters.site === s.id ? "selected" : ""}>${shown(s.label)} (${s.active_count ?? 0})</option>`).join("")}</select>` : ""}
+  </div>`;
+  return panelTitle("核查队列", `${scope} · ${tickets.filter(t => t.status !== "closed").length} 单处理中，显示 ${filtered.length} / ${tickets.length} 单。`, refreshButton) +
+    filtersHtml +
+    (filtered.length ? table(["电池 / 工单", "来源 / 风险", "状态 / 时效", "办理"], filtered.map(ticket => ({
       selected: equalId(ticket.id, selectedId),
       cells: [`<strong class="mono">${shown(ticket.battery_id)}</strong><span class="ticket-reference mono">${shown(ticket.id)}</span>`,
-        status(ticket.severity), status(ticket.status),
+        `${ticket.rule_severity ? status(ticket.rule_severity) : "无规则告警"}<br><small>${label(ticket.source)} · ${shown(ticket.owner_urgency, "无车主自报")} · ${label(ticket.data_status)}</small>`,
+        `${status(ticket.status)} ${slaBadge(ticket)}`,
         `<a class="button button-secondary" aria-label="查看工单 ${escapeText(ticket.id)}" href="${ticketRoute(ticket)}">查看</a>`],
-    })), "售后核查队列");
+    })), "售后核查队列") : '<p class="empty-inline">没有符合筛选条件的工单。</p>');
+}
+
+function ticketPriority(ticket) {
+  if (ticket.status === "closed") return 4;
+  if (ticket.review_required || ticket.rule_severity === "red") return 0;
+  if (ticket.owner_urgency === "涉及安全，请尽快处理") return 1;
+  if (ticket.rule_severity === "yellow") return 2;
+  return 3;
 }
 
 function feedbackPanel(items) {
   if (!items?.length) return "";
   return '<section class="panel"><h2>车主问题反馈</h2>' + items.map(f => {
     const snap = JSON.parse(f.snapshot);
+    const msgs = getList(f.messages);
+    const thread = msgs.length
+      ? `<div class="msg-thread">${msgs.map(m => `<div class="msg-bubble ${m.sender === "staff" ? "from-staff" : ""}"><strong>${m.sender === "staff" ? "售后回复" : "车主补充"}</strong> · <small>${dateText(m.ts)}</small><div>${shown(m.body)}</div></div>`).join("")}</div>`
+      : (f.reply ? `<p>已回复：${shown(f.reply)}</p>` : "");
+    const resolved = f.status === "resolved";
     return `<article class="subblock"><h3>${shown(f.battery_id)} · ${shown(f.category)}</h3>
       <p>${shown(f.id)} · ${shown(f.urgency)} · ${dateText(f.created_at)}</p><p>${shown(f.description)}</p>
       <p>联系方式：${shown(f.contact || "未留")} · 提交时风险：${label(snap.severity)}</p>
-      ${f.reply ? `<p>已回复：${shown(f.reply)}</p>` : `<form data-form="feedback-reply" data-id="${escapeText(f.id)}"><label>回复车主<textarea name="reply" required maxlength="1500"></textarea></label><button class="button" type="submit">保存回复</button><p class="form-message" hidden></p></form>`}</article>`;
+      ${getList(f.attachments).map(a => `<p>已确认图片 ${shown(a.id)} · 版本 ${a.version} ·
+        ${getList(a.fields).map(v => shown(v.label) + " " + shown(v.value) + " " + shown(v.unit, "")).join(" · ")}
+        <button class="button button-secondary" type="button" data-command="feedback-image" data-fid="${escapeText(f.id)}"
+        data-attachment="${escapeText(a.id)}">查看图片</button></p>`).join("")}
+      ${thread}
+      ${resolved ? '<p class="empty-inline">该反馈已标记为解决。</p>' : `<form data-form="feedback-reply" data-id="${escapeText(f.id)}"><label>${msgs.length ? "追加回复车主" : "回复车主"}<textarea name="reply" required maxlength="1500"></textarea></label><button class="button button-primary" type="submit">保存回复</button><p class="form-message" hidden></p></form>`}</article>`;
   }).join("") + "</section>";
+}
+
+function leadsPanel(leads) {
+  const list = getList(leads);
+  if (!list.length || app.session?.site) return "";
+  return `<section class="panel">
+    ${panelTitle("分析岗预测复核线索（影子模式 · 内部参考）", "由分析岗针对未来 120 秒达阈值的电池推送，不代表规则红警或车主通知。")}
+    ${table(["线索 / 电池", "窗口与模型读数", "分析意见", "状态与处置"], list.map(item => {
+      const m0 = item.model_summary?.models?.[0];
+      const read = m0 ? `${shown(m0.model_id)} ${percent(m0.score, 2)}` : "—";
+      const related = getList(app.extras.service?.tickets).filter(t => t.battery_id === item.battery_id && t.replay_id === item.replay_id);
+      const act = `<details><summary>${label(item.disposition || item.status)} · 登记处置</summary>
+        <p>${shown(item.operator, "尚未接手")} ${shown(item.ack_note, "")}</p>
+        <form data-form="lead-update" data-id="${escapeText(item.id)}">
+        <label>处置结果<select name="disposition">${["received","deferred","not_reproduced","insufficient_data","confirmed"].map(v =>
+          `<option value="${v}" ${v === item.disposition ? "selected" : ""}>${label(v)}</option>`).join("")}</select></label>
+        <label>交班说明（勿含个人信息）<textarea name="ack_note" maxlength="1000">${shown(item.ack_note, "")}</textarea></label>
+        <label>关联本车工单<select name="ticket_id"><option value="">选择已有工单</option>${related.map(t =>
+          `<option value="${escapeText(t.id)}" ${t.id === item.ticket_id ? "selected" : ""}>${shown(t.id)}</option>`).join("")}</select></label>
+        <button type="submit" class="button button-secondary">保存处置</button><p class="form-message" hidden></p></form></details>`;
+      return { cells: [
+        `${idBadge(item.id)}<br><strong>${shown(item.battery_id)}</strong>`,
+        `第 ${item.window_index + 1} 窗<br><small>${read}</small>`,
+        shown(item.note),
+        act,
+      ] };
+    }), "分析预测复核线索")}
+  </section>`;
+}
+
+function handoffPanel(data) {
+  const tickets = getList(data?.tickets), leads = getList(data?.leads);
+  const list = tickets.map(t => [shown(t.id), shown(t.battery_id),
+    `规则提报 · ${t.window_index == null ? "历史窗口未登记" : "第 " + (t.window_index + 1) + " 窗"} · ${shown(t.analysis_note, "无备注")}`,
+    `${label(t.status)} · 修订 ${t.risk_revision} · ${t.review_required ? "升红待复核" : label(t.outcome, "待现场结论")}`]);
+  for (const lead of leads) {
+    const receipt = lead.ticket_receipt;
+    const flagged = getList(lead.model_summary?.models).filter(m => m.flagged).map(m => shown(m.model_id)).join("、");
+    list.push([shown(lead.id), shown(lead.battery_id), `影子线索 · 第 ${lead.window_index + 1} 窗 · ${flagged} · ${shown(lead.note)}`,
+      `${label(lead.disposition || lead.status)} · ${shown(lead.operator, "待接手")} · ${shown(lead.ack_note, "尚无处置说明")}
+       ${receipt ? shown(receipt.id) + " · " + label(receipt.outcome, label(receipt.status)) : ""}`]);
+  }
+  return `<section class="panel">${panelTitle("我的提报与交班", "历次规则提报与影子复核记录。")}
+    ${list.length ? table(["编号", "车辆", "提报时依据", "办理回执"], list.map(cells => ({cells})), "分析交班") : '<p class="empty-inline">暂无提报。</p>'}</section>`;
+}
+
+function caseMaterials(ticket) {
+  const list = getList(ticket.feedback_materials);
+  if (!list.length) return "";
+  return `<section class="subblock"><h3>车主提交的材料</h3>${list.map(f =>
+    `<article><h4>${shown(f.id)} · ${shown(f.category)}</h4><p>${shown(f.description)}</p>
+    ${getList(f.messages).map(m => `<p>${m.sender === "owner" ? "车主补充" : "售后回复"} · ${dateText(m.ts)} · ${shown(m.body)}</p>`).join("")}
+    ${getList(f.attachments).map(a => `<p>${shown(a.id)} · 已确认版本 ${a.version}
+       <button class="button button-secondary" type="button" data-command="case-image" data-ticket="${escapeText(ticket.id)}" data-attachment="${escapeText(a.id)}">查看确认图片</button>
+       ${getList(a.fields).map(v => shown(v.label || v.name || v.key) + " " + shown(v.value) + " " + shown(v.unit, "")).join(" · ")}</p>`).join("")}</article>`).join("")}</section>`;
 }
 
 function servicePanel(details) {
   if (!details) return empty("正在读取售后工单", "");
   const tickets = getList(details.tickets);
   const sites = getList(details.sites);
-  if (!tickets.length) return empty("暂无售后工单", app.session?.site ? "调度中心指派至本网点的工单将显示在这里。" : "车主提交核查申请或红警建立工单后，将自动显示在这里。",
-    '<button type="button" class="button button-secondary" data-command="refresh-tickets">刷新队列</button>');
+  const leadsHtml = leadsPanel(details.leads);
+  if (!tickets.length) {
+    return empty("暂无售后工单", app.session?.site ? "调度中心指派至本网点的工单将显示在这里。" : "车主提交核查申请、分析岗提报、反馈转单或红警建立工单后，将自动显示在这里。",
+      '<button type="button" class="button button-secondary" data-command="refresh-tickets">刷新队列</button>') + leadsHtml;
+  }
   const requested = app.route.ticket ?? app.serviceTicketId;
   const selected = tickets.find(ticket => equalId(ticket.id, requested)) ?? (app.route.ticket ? null : tickets[0]);
-  const queue = `<section class="panel" data-service-queue>${serviceQueue(tickets, selected?.id)}</section>`;
-  if (!selected) return `<div class="split-grid">${queue}${empty("找不到选定的工单", "请从核查队列选择工单。")}</div>`;
+  const queue = `<section class="panel" data-service-queue>${serviceQueue(tickets, selected?.id, sites)}</section>`;
+  if (!selected) return `<div class="split-grid">${queue}${empty("找不到选定的工单", "请从核查队列选择工单。")}</div>${leadsHtml}`;
   app.serviceTicketId = selected.id;
   const site = sites.find((row) => equalId(row.id, selected.site));
   const history = getList(selected.history);
+  const sourceEvidence = selected.event_id
+    ? (mayView("analysis")
+      ? `<a class="text-link" href="${routeHref("analysis", { replay: selected.replay_id, battery: selected.battery_id, event: selected.event_id })}">查看研判</a>`
+      : `<button type="button" class="button button-secondary" data-command="ticket-evidence" data-event="${escapeText(selected.event_id)}">查看告警依据</button>`)
+    : `来自车主反馈 ${shown(selected.feedback_id)}（无遥测规则告警）`;
   return `<div class="split-grid">
     ${queue}
     <section class="panel">
       ${panelTitle("核查工单", idText(selected.id), status(selected.status))}
-      ${detailRows([["电池 / 批次", `${shown(selected.battery_id)} / ${shown(selected.batch)}`],
-    ["来源回放", shown(selected.replay_id)], ["站点", shown(site?.label ?? selected.site)],
-    ["核查结论", label(selected.outcome)], ...(hasValue(selected.evidence) ? [["检查证据", shown(selected.evidence)]] : []),
-    ...(hasValue(selected.measure) ? [["处理措施", shown(selected.measure)]] : []),
-    ["来源告警", mayView("analysis") ? `<a class="text-link" href="${routeHref("analysis", { replay: selected.replay_id, battery: selected.battery_id, event: selected.event_id })}">查看研判</a>` :
-      `<button type="button" class="button button-secondary" data-command="ticket-evidence" data-event="${escapeText(selected.event_id)}">查看告警依据</button>`]])}
+      ${detailRows([
+        ["电池 / 批次", `${shown(selected.battery_id)} / ${shown(selected.batch)}`],
+        ["工单来源", label(selected.source)],
+        ["车主自报 / 当前遥测", `${shown(selected.owner_urgency, "无自报")} · ${label(selected.data_status)}`],
+        ["规则修订", selected.rule_severity ? `${label(selected.rule_severity)} · 修订 ${selected.risk_revision} · 第 ${selected.trigger_window + 1} 窗${selected.review_required ? " · 需重新核查" : ""}` : "无规则告警"],
+        ...(hasValue(selected.analysis_note) ? [["来源备注", shown(selected.analysis_note)]] : []),
+        ["来源回放", shown(selected.replay_id)],
+        ["站点", shown(site?.label ?? selected.site)],
+        ["核查结论", label(selected.outcome)],
+        ...(getList(selected.checklist).length ? [["已勾选核查项", getList(selected.checklist).map(shown).join("；")]] : []),
+        ...(hasValue(selected.evidence) ? [["内部检查证据", shown(selected.evidence)]] : []),
+        ...(hasValue(selected.measure) ? [["内部处理措施", shown(selected.measure)]] : []),
+        ...(hasValue(selected.public_summary) ? [["对车主公开说明", shown(selected.public_summary)]] : []),
+        ["来源依据", sourceEvidence],
+      ])}
+      ${caseMaterials(selected)}
+      ${getList(selected.review_history).length ? `<details><summary>历次核查记录</summary>${selected.review_history.map(r =>
+        `<p>${r.revision == null ? "历史修订未登记" : "修订 " + r.revision} · ${r.trigger_window == null ? "无规则窗口" : "第 " + (r.trigger_window + 1) + " 窗"} · ${label(r.outcome)} · ${shown(r.evidence)} · ${shown(r.measure)}</p>`).join("")}</details>` : ""}
       ${ticketForm(selected, sites)}
     </section>
   </div>
+  ${leadsHtml}
   <section class="panel">
     ${panelTitle("处置轨迹")}
     ${history.length ? `<ol class="timeline">${history.map((row) => `<li><strong>${label(row.action, "状态更新")}</strong>
@@ -664,6 +857,7 @@ function servicePanel(details) {
 const evidenceDialog = byId("ticket-evidence");
 const evidenceBody = evidenceDialog.querySelector("[data-evidence-body]");
 let evidenceVisit = 0;
+let caseImageUrl = "";
 
 function closeServiceEvidence() {
   evidenceVisit++;
@@ -674,6 +868,7 @@ function closeServiceEvidence() {
 async function openServiceEvidence(eventId) {
   if (app.route.view !== "service" || !mayView("service") || evidenceDialog.open) return;
   const visit = ++evidenceVisit;
+  byId("ticket-evidence-title").textContent = "告警依据";
   evidenceBody.textContent = "正在读取告警依据…";
   evidenceDialog.showModal();
   byId("ticket-evidence-title").focus();
@@ -694,9 +889,36 @@ async function openServiceEvidence(eventId) {
   }
 }
 
+async function openCaseImage(kind, recordId, attachmentId) {
+  if (app.route.view !== "service" || evidenceDialog.open) return;
+  const visit = ++evidenceVisit;
+  byId("ticket-evidence-title").textContent = "车主已确认的图片";
+  evidenceBody.textContent = "正在核对材料权限…";
+  evidenceDialog.showModal();
+  try {
+    const headers = app.staffToken ? { Authorization: `Bearer ${app.staffToken}` } : {};
+    const resp = await fetch(`${API}/${kind}/${apiPath(recordId)}/attachments/${apiPath(attachmentId)}/image`,
+      {headers, credentials: "same-origin", redirect: "error", mode: "same-origin", cache: "no-store"});
+    if (!resp.ok) throw new Error("当前账号无法读取这份工单材料。");
+    const blob = await resp.blob();
+    if (visit !== evidenceVisit || !evidenceDialog.open) return;
+    const img = document.createElement("img");
+    caseImageUrl = URL.createObjectURL(blob);
+    img.src = caseImageUrl; img.alt = "车主确认并附入本工单的图片"; img.style.maxWidth = "100%";
+    evidenceBody.replaceChildren(img);
+  } catch (error) {
+    if (visit === evidenceVisit && evidenceDialog.open) evidenceBody.textContent = error.message;
+  }
+}
+
 evidenceDialog.querySelector("[data-evidence-close]").addEventListener("click", closeServiceEvidence);
 evidenceDialog.addEventListener("close", () => {
-  if (!evidenceDialog.open) evidenceBody.replaceChildren();
+  if (!evidenceDialog.open) {
+    evidenceVisit++;
+    evidenceBody.replaceChildren();
+    if (caseImageUrl) URL.revokeObjectURL(caseImageUrl);
+    caseImageUrl = "";
+  }
 });
 
 function countStrip(items) {
@@ -704,10 +926,49 @@ function countStrip(items) {
     `<div${Number(value) === 0 ? ' class="is-zero"' : ''}><strong class="eyed-number">${shown(value)}</strong><small>${escapeText(title)}</small></div>`).join("")}</div>`;
 }
 
-function qualityPanel(quality) {
+function blindTestSection(dashboard) {
+  if (!dashboard?.baseline) return "";
+  const buildRows = (trackLabel, bucket) => Object.values(bucket || {}).map(m => ({
+    cells: [
+      trackLabel,
+      idBadge(m.model_id),
+      fixed(m.threshold, 4),
+      `${shown(m.true_positive)} / ${shown(m.false_positive)} / ${shown(m.false_negative)} / ${shown(m.true_negative)}`,
+      m.precision == null ? "—" : percent(m.precision, 1),
+      m.recall == null ? "—" : percent(m.recall, 1),
+      m.f1 == null ? "—" : fixed(m.f1, 3),
+    ],
+  }));
+  const extRows = [
+    ...buildRows("冻结基线", dashboard.baseline.models),
+    ...buildRows("跨工况候选", dashboard.candidate?.extended_holdout?.models),
+  ];
+  const hard = dashboard.candidate?.hard_perturbed_holdout;
+  const hardRows = hard ? [
+    ...buildRows("冻结基线", hard.baseline),
+    ...buildRows("跨工况候选", hard.models),
+  ] : [];
+  const prosp = dashboard.candidate?.prospective_8_roots;
+  const prospRows = prosp ? [
+    ...buildRows("冻结基线", prosp.baseline),
+    ...buildRows("跨工况候选", prosp.models),
+  ] : [];
+  return `<section class="panel">
+    ${panelTitle("P1 预测模型留出池盲测看板（只读）", dashboard.holdout_policy || "42 次独立扩展留出运行，300 可评窗（72 正 / 228 负）。")}
+    <div class="subblock"><h3>一、42 次独立扩展留出盲测（种子 80000001–80000042 · ${shown(dashboard.baseline.evaluable_windows)} 窗）</h3>
+      ${table(["轨道", "模型版本", "阈值", "TP / FP / FN / TN", "精确率", "召回率", "F1"], extRows, "扩展留出池盲测对照")}</div>
+    ${hardRows.length ? `<div class="subblock"><h3>二、12 次强扰动未见留出对照（种子 80000043–80000054 · 含 0.6× 弱故障、4× 噪声与 41°C 高温正常 · ${shown(hard.windows)} 窗）</h3>
+      ${table(["轨道", "模型版本", "阈值", "TP / FP / FN / TN", "精确率", "召回率", "F1"], hardRows, "强扰动未见留出盲测对照")}</div>` : ""}
+    ${prospRows.length ? `<div class="subblock"><h3>三、原 8 根前瞻验证回归（${shown(prosp.windows)} 窗 · 确认新候选未在原仿真分布退化）</h3>
+      ${table(["轨道", "模型版本", "阈值", "TP / FP / FN / TN", "精确率", "召回率", "F1"], prospRows, "原前瞻集回归对照")}</div>` : ""}
+  </section>`;
+}
+
+function qualityPanel(quality, improvementsData) {
   if (!quality) return empty("正在读取批次数据", "");
   const batches = getList(quality.batches);
   const signals = getList(quality.signals);
+  const records = getList(improvementsData?.improvements);
   const observations = batches.reduce((sum, row) => sum + (row.observed ?? 0), 0);
   const affected = batches.reduce((sum, row) => sum + (row.affected ?? 0), 0);
   const range = getList(quality.observed_window_range);
@@ -716,13 +977,19 @@ function qualityPanel(quality) {
   const signal = signals.find(row => equalId(row.id, app.route.signal));
   return `${countStrip([["已登记批次", batches.length], ["纳入统计电池", observations], ["同类高风险电池", affected], ["批次线索", signals.length]])}
   <section class="panel">
-    ${panelTitle("批次对照", scope ? `${scope}${range.length === 2 && range[1] > range[0] ? ` · 观测至第 ${range[1]} 个窗口` : ""}` : "")}
-    ${batches.length ? table(["批次", "登记电池", "纳入统计", "受影响", "异常率", "售后确认"], batches.map((row) => ({ cells: [
-      idBadge(row.batch), shown(row.total), shown(row.observed), shown(row.affected),
-      `<span class="data-tight mono">${percent(row.rate)}${isNumber(row.rate) ? `<span class="bar-track" aria-hidden="true"><span style="width:${Math.min(100, Math.max(0, row.rate * 100))}%"></span></span>` : ""}</span>`,
-      shown(row.confirmed),
-    ] })), "同工况批次异常率") : '<p class="empty-inline">等到电池产生有效遥测窗口后，可查看批次对照。</p>'}
-    ${affectedBatches.map((row) => `<div class="subblock"><h3>批次 ${shown(row.batch)} 受影响电池</h3><div class="pack-links">
+    ${panelTitle("批次对照与脱敏核查结论分布", scope ? `${scope}${range.length === 2 && range[1] > range[0] ? ` · 观测至第 ${range[1]} 个窗口` : ""}` : "")}
+    ${batches.length ? table(["批次", "登记 / 纳入", "受影响 / 异常率", "确认 / 未复现 / 数据 / 待查", "红警均值（温升 / 压差）"], batches.map((row) => {
+      const oc = row.outcomes || {};
+      const ds = row.deidentified_summary || {};
+      return { cells: [
+        idBadge(row.batch),
+        `${shown(row.total)} / ${shown(row.observed)}`,
+        `${shown(row.affected)} · <span class="data-tight mono">${percent(row.rate)}${isNumber(row.rate) ? `<span class="bar-track" aria-hidden="true"><span style="width:${Math.min(100, Math.max(0, row.rate * 100))}%"></span></span>` : ""}</span>`,
+        `${shown(oc.confirmed ?? row.confirmed)} / ${shown(oc.not_found ?? 0)} / ${shown(oc.data_issue ?? 0)} / ${shown(oc.pending ?? 0)}`,
+        ds.red_event_count ? `${fixed(ds.mean_trigger_slope, 2)} °C/min · ${fixed(ds.mean_trigger_spread, 1)} mV` : "—",
+      ] };
+    }), "同工况批次异常率") : '<p class="empty-inline">等到电池产生有效遥测窗口后，可查看批次对照。</p>'}
+    ${affectedBatches.map((row) => `<div class="subblock"><h3>批次 ${shown(row.batch)} 受影响电池（脱敏标识）</h3><div class="pack-links">
       ${getList(row.affected_packs).map((id) => mayView("analysis") ?
         `<a class="pack-chip" href="${routeHref("analysis", { battery: id })}">${shown(id)}</a>` : `<span class="pack-chip">${shown(id)}</span>`).join("")}</div></div>`).join("")}
   </section>
@@ -737,7 +1004,19 @@ function qualityPanel(quality) {
       `<a class="button button-secondary" href="${routeHref("quality", { signal: row.id })}">登记研发反馈</a>`,
     ] })), "批次质量线索") : '<p class="empty-inline">当前窗口范围暂无符合聚集条件的同类高风险。</p>'}
   </section>${signal ?
-    `<section class="panel">${panelTitle("登记研发反馈", `批次 ${signal.batch} · ${signal.id}`)}${engineeringForm(null, signal, signals)}</section>` : ""}`;
+    `<section class="panel">${panelTitle("登记研发反馈", `批次 ${signal.batch} · ${signal.id}`)}${engineeringForm(null, signal, signals)}</section>` : ""}
+  <section class="panel">
+    ${panelTitle("研发改进单闭环跟踪（只读）", "实时跟踪研发岗复验状态、仿真对照次数与最终复验结论。")}
+    ${records.length ? table(["改进单 / 批次", "负责人 / 状态", "复验摘要", "研发复验结论", "报告"], records.map(r => ({
+      cells: [
+        `${idBadge(r.id)}<br><small>批次 ${shown(r.batch)}</small>`,
+        `${shown(r.owner)}<br>${status(r.status || "open", label(r.status || "open"))}`,
+        `标准对照 ${getList(r.comparison).length} 行 · 沙盒 ${getList(r.sandbox_runs).length} 次`,
+        shown(r.result, "待研发填写复验结论"),
+        `<button type="button" class="button button-secondary" data-command="download-report" data-id="${escapeText(r.id)}" data-format="markdown">导出报告</button>`,
+      ],
+    })), "研发改进单跟踪") : '<p class="empty-inline">暂未登记研发改进单。</p>'}
+  </section>`;
 }
 
 function engineeringForm(record, signal, available) {
@@ -750,14 +1029,46 @@ function engineeringForm(record, signal, available) {
     <label class="form-field"><span>待核查假设</span><textarea name="hypothesis" required maxlength="1500" placeholder="填写基于现有证据的可验证假设">${escapeText(record?.hypothesis)}</textarea></label>
     <label class="form-field"><span>负责人</span><input name="owner" required maxlength="100" autocomplete="off" value="${escapeText(record?.owner)}"></label>
     <label class="form-field"><span>改进措施</span><textarea name="action" required maxlength="1500" placeholder="填写计划调整项及验证方法">${escapeText(record?.action)}</textarea></label>
+    ${record ? `<label class="form-field"><span>改进单状态</span><select name="status">${[["open", "待处理"], ["verified", "已复验"], ["reviewed", "已评审"], ["archived", "已归档"]].map(([v, t]) => `<option value="${v}" ${(record.status || "open") === v ? "selected" : ""}>${t}</option>`).join("")}</select></label>` : ""}
     ${record || mayView("engineering") ? `<label class="form-field"><span>复验结论</span><textarea name="result" maxlength="2000" placeholder="有复验结论时填写">${escapeText(record?.result)}</textarea></label>` : ""}
     <div class="form-actions"><button class="button button-primary" type="submit">${record ? "更新改进记录" : "建立改进记录"}</button>
-      ${record ? `<button class="button button-secondary" type="button" data-command="compare" data-id="${escapeText(record.id)}">运行仿真复验</button>` : ""}</div>
+      ${record ? `<button class="button button-secondary" type="button" data-command="compare" data-id="${escapeText(record.id)}">运行标准仿真复验</button>
+      <button class="button button-secondary" type="button" data-command="download-report" data-id="${escapeText(record.id)}" data-format="markdown">导出评审报告 (MD)</button>
+      <button class="button button-secondary" type="button" data-command="download-report" data-id="${escapeText(record.id)}" data-format="json">导出 JSON</button>` : ""}</div>
     <p class="form-message" role="status" hidden></p>
   </form>`;
 }
 
-function engineeringPanel(details, quality) {
+function sandboxPanel(record, rules) {
+  if (!record) return "";
+  const v2 = rules?.profiles?.["battery-rules-v2-candidate"] || {};
+  const runs = getList(record.sandbox_runs);
+  const latest = runs.at(-1);
+  return `<section class="panel">
+    ${panelTitle("自定义规则阈值沙盒与扩展压力对照", "仅离线仿真评估，绝不覆盖线上生产规则配置；扩展压力测试仅使用调参池种子，不触碰留出盲测池。")}
+    <form class="form-stack" data-form="sandbox" data-id="${escapeText(record.id)}">
+      <div class="sandbox-grid">
+        <label class="form-field"><span>候选温升边距 (°C/min)</span><input type="number" name="temperature_margin" step="0.05" min="0" max="5" value="${escapeText(latest?.candidate?.temperature_margin_c_per_min ?? v2.temperature_margin_c_per_min ?? 0.83)}" required></label>
+        <label class="form-field"><span>候选压差边距 (mV)</span><input type="number" name="spread_margin" step="0.5" min="0" max="100" value="${escapeText(latest?.candidate?.spread_margin_mv ?? v2.spread_margin_mv ?? 11.0)}" required></label>
+        <label class="form-field"><span>黄警连续有效窗</span><input type="number" name="yellow_windows" min="1" max="6" value="${escapeText(latest?.candidate?.yellow_windows ?? 2)}" required></label>
+        <label class="form-field"><span>红警连续有效窗</span><input type="number" name="red_windows" min="1" max="6" value="${escapeText(latest?.candidate?.red_windows ?? 3)}" required></label>
+      </div>
+      <div class="form-field"><span>扩展压力场景（2 号调参池）</span><div class="check-grid">
+        ${[["hot_normal", "高温正常（误报压测）"], ["probe_frozen", "探头冻结"], ["missing_cell_voltage", "缺单体电压"], ["disorder_duplicates", "乱序重复"], ["reinstall_id", "换装换ID"]].map(([val, lbl], idx) => `<label class="check-inline"><input type="checkbox" name="extended_families" value="${val}" ${idx < 3 ? "checked" : ""}><span>${lbl}</span></label>`).join("")}
+      </div></div>
+      <div class="form-actions"><button type="submit" class="button button-primary">运行沙盒多场景对照</button></div>
+      <p class="form-message" role="status" hidden></p>
+    </form>
+    ${latest ? `<div class="subblock"><h3>最近一次沙盒结果（温升限值 ${fixed(latest.candidate.slope_limit_c_per_min, 3)} °C/min · 压差限值 ${fixed(latest.candidate.spread_limit_mv, 1)} mV）</h3>
+      ${table(["场景", "规则", "种子", "预期", "检出", "漏报", "误报", "延迟(s)", "提前量(s)"], getList(latest.rows).map(r => ({
+        cells: [shown(r.scenario_label), idBadge(r.rule_label), shown(r.seed), shown(r.expected), shown(r.detected), shown(r.missed), shown(r.false_alarms),
+          isNumber(r.mean_delay_seconds) ? fixed(r.mean_delay_seconds, 1) : "—",
+          isNumber(r.mean_lead_seconds) ? fixed(r.mean_lead_seconds, 1) : "—"],
+      })), "沙盒多场景复验结果")}</div>` : ""}
+  </section>`;
+}
+
+function engineeringPanel(details, quality, rules, blindTest) {
   if (!details || !quality) return empty("正在读取研发反馈", "");
   const records = getList(details.improvements);
   const signals = getList(quality.signals);
@@ -767,35 +1078,74 @@ function engineeringPanel(details, quality) {
     (signal ? null : records[0]);
   const available = mayView("quality") ? signals.filter((it) => !records.some((row) => equalId(row.signal_id, it.id))) : [];
   const comparison = getList(selected?.comparison);
+  const ruleRows = rules?.profiles ? Object.entries(rules.profiles).map(([ver, p]) => ({
+    cells: [idBadge(ver), fixed(p.temperature_margin_c_per_min, 2), fixed(p.slope_limit_c_per_min, 3) + " °C/min",
+      fixed(p.spread_margin_mv, 1), fixed(p.spread_limit_mv, 1) + " mV", `${p.yellow_windows} / ${p.red_windows} 窗`],
+  })) : [];
+  const rulesCard = ruleRows.length ? `<section class="panel">${panelTitle("当前校准规则参数基线", `校准种子 ${shown(rules.calibration_seed)} · P${Math.round(rules.baseline_quantile * 100)} 分位 + 边距`)}${table(["规则版本", "温升边距", "温升限值", "压差边距", "压差限值", "黄/红连窗"], ruleRows, "规则参数基线")}</section>` : "";
   if (!records.length && !available.length) {
-    return empty("暂无待处理质量线索", "质量岗登记研发反馈后，可在这里更新改进措施和仿真复验结果。",
-      mayView("quality") ? '<a class="button button-secondary" href="#quality">查看批次风险</a>' : "");
+    return rulesCard + empty("暂无待处理质量线索", "质量岗登记研发反馈后，可在这里更新改进措施、运行沙盒与仿真复验。",
+      mayView("quality") ? '<a class="button button-secondary" href="#quality">查看批次风险</a>' : "") + blindTestSection(blindTest);
   }
   const links = selected && getList(selected.event_ids).length > 0 ? `<section class="subblock"><h3>关联证据</h3><ul class="compact-list">
     ${getList(selected.event_ids).map((id) => `<li>${mayView("analysis") ? `<a class="text-link" href="${routeHref("analysis", { event: id })}">告警 ${shown(id)}</a>` : `告警 ${shown(id)}`}</li>`).join("")}
     ${getList(selected.ticket_ids).map((id) => `<li>${mayView("service") ? `<a class="text-link" href="${routeHref("service", { ticket: id })}">工单 ${shown(id)}</a>` : `工单 ${shown(id)}`}</li>`).join("")}
     </ul></section>` : "";
-  return `<div class="split-grid">
+  return `${rulesCard}<div class="split-grid">
     <section class="panel">
       ${panelTitle("改进记录", "", available.length && selected ? `<a class="button button-secondary" href="${routeHref("engineering", { signal: available[0].id })}">新建记录</a>` : "")}
-      ${records.length ? table(["关联批次", "负责人", "记录"], records.map((row) => ({ selected: equalId(row.id, selected?.id),
-        cells: [idBadge(row.batch), shown(row.owner), `<a class="button button-secondary" href="${routeHref("engineering", { improvement: row.id })}">查看</a>`] })), "研发改进记录") :
+      ${records.length ? table(["关联批次", "负责人 / 状态", "记录"], records.map((row) => ({ selected: equalId(row.id, selected?.id),
+        cells: [idBadge(row.batch), `${shown(row.owner)}<br>${status(row.status || "open", label(row.status || "open"))}`, `<a class="button button-secondary" href="${routeHref("engineering", { improvement: row.id })}">查看</a>`] })), "研发改进记录") :
         '<p class="empty-inline">还未建立研发改进记录。</p>'}
       ${links}
     </section>
     <section class="panel">
-      ${panelTitle(selected ? "更新改进记录" : "登记改进记录", selected ? `关联批次 ${idText(selected.batch)}` : "")}
+      ${panelTitle(selected ? "更新改进记录" : "登记改进记录", selected ? `关联批次 ${idText(selected.batch)} · ${selected.id}` : "")}
       ${selected || mayView("quality") ? engineeringForm(selected, signal ?? available[0], available) : '<p class="empty-inline">请选择质量岗已登记的改进记录。</p>'}
     </section>
   </div>
   <section class="panel">
-    ${panelTitle("仿真复验对照", "对照结果按相同种子计算，时间指标采用仿真时间。")}
+    ${panelTitle("标准仿真复验对照", "对照结果按相同种子与留出派生种子计算，时间指标采用仿真时间。")}
     ${comparison.length ? table(["规则版本", "种子", "真值事件", "检出", "漏报", "误报", "平均检测延迟", "平均预警提前量"], comparison.map((row) => ({ cells: [
       idBadge(row.rule_version), shown(row.seed), shown(row.expected), shown(row.detected), shown(row.missed), shown(row.false_alarms),
       isNumber(row.mean_delay_seconds) ? `${fixed(row.mean_delay_seconds, 1)} 秒` : "—",
       isNumber(row.mean_lead_seconds) ? `${fixed(row.mean_lead_seconds, 1)} 秒` : "—",
-    ] })), "仿真规则复验对照") : '<p class="empty-inline">建立记录后，运行仿真复验生成对照结果。</p>'}
-  </section>`;
+    ] })), "仿真规则复验对照") : '<p class="empty-inline">建立记录后，运行标准仿真复验生成对照结果。</p>'}
+  </section>
+  ${sandboxPanel(selected, rules)}
+  ${blindTestSection(blindTest)}`;
+}
+
+function adminPanel(ops) {
+  if (!ops) return empty("正在读取平台运行状态", "");
+  const c = ops.counts || {};
+  const m = ops.model || {};
+  return `<div class="stack-grid">
+    ${countStrip([["仿真回放", c.replays], ["导入回放", c.imported_replays], ["活动告警", c.active_events], ["待结工单", c.open_tickets], ["待受理反馈", c.pending_feedback], ["影子线索", c.open_leads]])}
+    <section class="panel">
+      ${panelTitle("雅迪云模型接入管理", "令牌仅驻留进程内存，重启后自动清空；超时或校验失败自动回退本地知识库。", status(m.configured ? "normal" : "unknown", m.configured ? "已配置云模型" : "本地知识库模式"))}
+      ${detailRows([
+        ["接口协议", shown(m.protocol)],
+        ["已保存接口地址", shown(m.endpoint, "未配置")],
+        ["模型代码", shown(m.model, "—")],
+        ["内存令牌状态", m.has_token ? "已载入（内存态）" : "未载入"],
+        ["配置来源", shown(m.source, "—")],
+      ])}
+      <div class="form-actions">
+        <button type="button" class="button button-primary" data-command="open-model-setup">打开云模型配置与连通测试</button>
+        <a class="button button-secondary" href="${routeHref("admin", { desk: "import" })}">前往外部数据导入对账台</a>
+      </div>
+    </section>
+    <section class="panel">
+      ${panelTitle("安全与运行边界自检", "本账号专责平台配置与数据核实，不越权修改工单、告警或研发结论。")}
+      ${detailRows([
+        ["认证模式", shown(ops.auth_mode)],
+        ["登记账号数", shown(ops.account_count)],
+        ["答辩脚本提示条", ops.demo_guide ? "已显式开启（不绕过鉴权）" : "关闭（默认生产隔离）"],
+        ["健康检查探针", '<a class="text-link" href="/api/health" target="_blank" rel="noopener">/api/health</a>'],
+      ])}
+    </section>
+  </div>`;
 }
 
 function renderContent(force = false) {
@@ -803,7 +1153,7 @@ function renderContent(force = false) {
   if (!force && content.querySelector("form[data-dirty], form[data-submitting]")) {
     const queue = content.querySelector("[data-service-queue]");
     if (app.route.view === "service" && queue && app.extras.service) {
-      const html = serviceQueue(getList(app.extras.service.tickets), app.route.ticket ?? app.serviceTicketId);
+      const html = serviceQueue(getList(app.extras.service.tickets), app.route.ticket ?? app.serviceTicketId, getList(app.extras.service.sites));
       if (queue.dataset.rendered !== html) {
         queue.innerHTML = html;
         queue.dataset.rendered = html;
@@ -820,13 +1170,17 @@ function renderContent(force = false) {
     app.extras = { view };
   }
   const extra = app.extras;
-  const renderer = {
-    user: () => userPanel(app.data.selected),
-    analysis: () => analysisPanel(app.data.selected, extra.analysis),
-    service: () => isFeedbackDesk() ? staffFeedbackDesk(extra.service?.feedback) : servicePanel(extra.service),
-    quality: () => qualityPanel(extra.quality),
-    engineering: () => engineeringPanel(extra.engineering, extra.quality),
-  }[view];
+  const renderer = isImportDesk()
+    ? () => importWorkbench.render(extra.imports?.imports)
+    : ({
+      user: () => userPanel(app.data.selected),
+      analysis: () => analysisPanel(app.data.selected, extra.analysis) + handoffPanel(app.data.handoffs),
+      service: () => isFeedbackDesk() ? staffFeedbackDesk(extra.service?.feedback) : servicePanel(extra.service),
+      quality: () => researchQuality(extra.quality) + qualityPanel(extra.quality, extra.improvements),
+      engineering: () => researchEngineering(extra.engineering, extra.quality, extra.blindTest) +
+        engineeringPanel(extra.engineering, extra.quality, extra.rules, extra.blindTest),
+      admin: () => adminPanel(extra.admin),
+    })[view];
   const html = extra.error ?
     empty("工作区暂不可用", extra.error, '<button class="button button-secondary" type="button" data-command="retry-view">重新读取</button>')
     : renderer();
@@ -951,7 +1305,7 @@ async function refreshDetails(force = false) {
   const view = app.route.view;
   if (app.staffLocked || view === "user" || !app.data) return;
   const replayId = app.data.replay?.id;
-  if (view === "analysis") {
+  if (view === "analysis" && !isImportDesk()) {
     const eventId = selectedEventId();
     if (!hasValue(eventId)) {
       app.extras = { view };
@@ -1001,15 +1355,25 @@ async function refreshDetails(force = false) {
   const generation = ++app.detailGeneration;
   try {
     let values;
-    if (view === "service") {
+    if (isImportDesk()) {
+      values = { imports: await request("/imports") };
+    } else if (view === "service") {
       const service = await request("/tickets?scope=all");
       if (app.session.can_control_replay) service.feedback = await request("/feedback");
-      values = {service};
-    }
-    else if (view === "quality") values = { quality: await request("/quality") };
-    else {
-      const [engineering, quality] = await Promise.all([request("/improvements"), request("/quality")]);
-      values = { engineering, quality };
+      values = { service };
+    } else if (view === "quality") {
+      const scope = app.route.replay ? `?replay_id=${apiPath(app.route.replay)}` : "";
+      const [quality, improvements] = await Promise.all([request("/quality" + scope), request("/improvements" + scope)]);
+      values = { quality, improvements };
+    } else if (view === "admin") {
+      values = { admin: await request("/ops/status") };
+    } else {
+      const scope = app.route.replay ? `?replay_id=${apiPath(app.route.replay)}` : "";
+      const [engineering, quality, rules, blindTest] = await Promise.all([
+        request("/improvements" + scope), request("/quality" + scope),
+        request("/engineering/rules"), request("/engineering/blind-test"),
+      ]);
+      values = { engineering, quality, rules, blindTest };
     }
     if (generation === app.detailGeneration && app.route.view === view) {
       app.extras = { view, ...values };
@@ -1130,6 +1494,11 @@ function requestId(form, values) {
 async function submitTicket(form, values) {
   const id = form.dataset.ticket;
   const body = { action: form.dataset.action, ...values };
+  if (["review", "close"].includes(body.action)) body.expected_revision = Number(form.dataset.revision);
+  if (form.dataset.action === "review") {
+    body.checklist = [...form.querySelectorAll('input[name="checklist"]:checked')].map(el => el.value);
+    if (!body.public_summary) delete body.public_summary;
+  }
   body.request_id = requestId(form, body);
   await request(`/tickets/${apiPath(id)}/action`, { method: "POST", body });
   app.ticketRequests.delete(`${id}/${body.action}`);
@@ -1183,15 +1552,53 @@ async function compare(button) {
   }
 }
 
-content.addEventListener("click", (event) => {
+async function downloadReport(id, format) {
+  try {
+    const headers = app.staffToken ? { Authorization: `Bearer ${app.staffToken}` } : {};
+    const res = await fetch(`${API}/improvements/${apiPath(id)}/report?format=${encodeURIComponent(format)}`, {
+      headers, credentials: "same-origin", cache: "no-store",
+    });
+    if (!res.ok) throw new Error(`导出报告失败（${res.status}）`);
+    const blob = await res.blob();
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `${id}-复验报告.${format === "json" ? "json" : "md"}`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    showToast("复验评审报告已导出");
+  } catch (err) {
+    showToast(err.message, true);
+  }
+}
+
+content.addEventListener("click", async (event) => {
   const button = event.target.closest("[data-command]");
   if (!button || button.disabled) return;
-  if (button.dataset.command === "request-ticket") void requestTicket(button);
-  if (button.dataset.command === "compare") void compare(button);
-  if (button.dataset.command === "retry-view") void refreshDetails(true);
-  if (button.dataset.command === "refresh-tickets") void refresh();
-  if (button.dataset.command === "reload-ticket") void refresh({ force: true });
-  if (button.dataset.command === "ticket-evidence") void openServiceEvidence(button.dataset.event);
+  const cmd = button.dataset.command;
+  if (cmd === "request-ticket") void requestTicket(button);
+  if (cmd === "compare") void compare(button);
+  if (cmd === "retry-view") void refreshDetails(true);
+  if (cmd === "refresh-tickets") void refresh();
+  if (cmd === "reload-ticket") void refresh({ force: true });
+  if (cmd === "ticket-evidence") void openServiceEvidence(button.dataset.event);
+  if (cmd === "case-image") void openCaseImage("tickets", button.dataset.ticket, button.dataset.attachment);
+  if (cmd === "feedback-image") void openCaseImage("feedback", button.dataset.fid, button.dataset.attachment);
+  if (cmd === "open-model-setup") byId("model-setup")?.click();
+  if (cmd === "download-report") void downloadReport(button.dataset.id, button.dataset.format || "markdown");
+  if (cmd === "escalate-feedback") {
+    button.disabled = true; window.ui?.busy?.(button, true);
+    try {
+      const target = byId("feedback-target-ticket")?.value;
+      const ticket = await request(`/feedback/${apiPath(button.dataset.fid)}/escalate`, { method: "POST", body: target ? {ticket_id: target} : {} });
+      showToast(`已将反馈转为核查工单 ${ticket.id}`);
+      await refresh({ force: true });
+    } catch (err) {
+      showToast(err.message, true);
+    } finally {
+      if (button.isConnected) button.disabled = false;
+      window.ui?.busy?.(button, false);
+    }
+  }
 });
 
 content.addEventListener("input", (event) => {
@@ -1217,10 +1624,35 @@ content.addEventListener("submit", async (event) => {
     for (const [key, value] of Object.entries(values)) {
       if (!value && form.elements.namedItem(key)?.required) throw new Error("请填写所有必填项。");
     }
-    if (form.dataset.form === "ticket") await submitTicket(form, values);
-    else if (form.dataset.form === "feedback-reply") {
-      await request(`/feedback/${apiPath(form.dataset.id)}/reply`, {method:"POST",body:values});
-      await refresh({force:true});
+    if (form.dataset.form.startsWith("research-")) await submitResearch(form, values);
+    else if (form.dataset.form === "ticket") await submitTicket(form, values);
+    else if (form.dataset.form === "analyst-request") {
+      const result = await request(`/events/${apiPath(form.dataset.event)}/request`, { method: "POST", body: { note: values.note || "" } });
+      app.explanationCache.clear();
+      showToast(`已提报售后核查工单 ${result.id}`);
+      await refresh({ force: true });
+    } else if (form.dataset.form === "sandbox") {
+      const extFams = [...form.querySelectorAll('input[name="extended_families"]:checked')].map(el => el.value);
+      const body = {
+        temperature_margin: Number(values.temperature_margin),
+        spread_margin: Number(values.spread_margin),
+        yellow_windows: Number(values.yellow_windows),
+        red_windows: Number(values.red_windows),
+        extended_families: extFams,
+      };
+      await request(`/improvements/${apiPath(form.dataset.id)}/sandbox`, { method: "POST", body, timeout: 30000 });
+      showToast("沙盒多场景对照已完成");
+      await refresh({ force: true });
+    } else if (form.dataset.form === "lead-update") {
+      await request(`/leads/${apiPath(form.dataset.id)}`, {method: "PATCH", body: {
+        status: values.disposition === "deferred" ? "dismissed" : "acknowledged", disposition: values.disposition,
+        ack_note: values.ack_note, ticket_id: values.ticket_id || null}});
+      showToast("已保存处置回执");
+      await refresh({force: true});
+    } else if (form.dataset.form === "feedback-reply") {
+      await request(`/feedback/${apiPath(form.dataset.id)}/reply`, { method: "POST", body: values });
+      showToast("已保存车主反馈回复");
+      await refresh({ force: true });
     } else await submitImprovement(form, values);
     delete form.dataset.dirty;
   } catch (error) {

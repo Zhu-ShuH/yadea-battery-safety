@@ -1,0 +1,45 @@
+{
+  "vision": {
+    "model": "qwen3-vl-plus",
+    "readings": [
+      {
+        "label": "速度",
+        "value": "0",
+        "unit": "km/h"
+      },
+      {
+        "label": "转速",
+        "value": "1000",
+        "unit": "rpm"
+      },
+      {
+        "label": "总里程",
+        "value": "99900",
+        "unit": "km"
+      },
+      {
+        "label": "小计里程",
+        "value": "300.2",
+        "unit": "km"
+      }
+    ]
+  },
+  "turns": [
+    {
+      "question": "图上总里程和小计里程分别是多少？",
+      "answer": "总里程是总里程 99900 km，小计里程是小计里程 300.2 km。",
+      "model": "qwen3-vl-plus",
+      "mode": "qwen",
+      "source": "通义千问 · 已识别图片读数（待核对）"
+    },
+    {
+      "question": "再看看，车速和转速各是多少？",
+      "answer": "车速是 速度 0 km/h，转速是 转速 1000 rpm。",
+      "model": "qwen3-vl-plus",
+      "mode": "qwen",
+      "source": "通义千问 · 已识别图片读数（待核对）"
+    }
+  ],
+  "uploads": 1,
+  "images": 1
+}

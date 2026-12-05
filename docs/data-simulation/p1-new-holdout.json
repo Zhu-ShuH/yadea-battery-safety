@@ -1,0 +1,2439 @@
+{
+  "schema": "battery.holdout.events.v1",
+  "simulation_only": true,
+  "root_seed_range": [
+    81006101,
+    81006130
+  ],
+  "rule": {
+    "version": "battery-rules-v1",
+    "configuration_sha256": "d983eca90f49dc3c1ed1f4e7f30b22b19d3b211438c78a1f5d9ba02e99502576"
+  },
+  "baseline": "p1-logit-v2",
+  "scored": 216,
+  "eligible": 336,
+  "coverage": 0.6428571428571429,
+  "coverage_scope": "首次规则红警前、首次严重事件前、有完整120秒随访的恒流窗。误报事件按连续越线去重，分母为其中观测完整的有效恒流小时。",
+  "event_scope": "每条完整模拟充电轨迹可随访严重事件均入分母，包括因输入质量未能评分的事件。",
+  "rejection_reasons": {
+    "non_charging_window": 60,
+    "constant_temperature_channel": 36,
+    "incomplete_cell_voltages": 24
+  },
+  "data_sha256": "a8a784f50aef4526faed64f6a9312cdfc6c5a5fb0c50e1d940fb6591071f2d0b",
+  "models": {
+    "p1-logit-v2": {
+      "model_sha256": "a62237a3b57df0bbe986bc60d4f4b21d4bce92ad27f5a0c0e65fbc2324604adc",
+      "threshold": 0.9875031491475961,
+      "event_hits": 12,
+      "event_denominator": 24,
+      "event_recall": 0.5,
+      "false_events": 0,
+      "valid_charge_hours": 2.3,
+      "false_events_per_1000h": 0.0,
+      "median_lead_seconds": 75.0,
+      "p10_lead_seconds": 45.0,
+      "paired_events": 12,
+      "paired_median_gain_seconds": 0.0,
+      "paired_p10_gain_seconds": 0.0
+    },
+    "p1-ols-v1": {
+      "model_sha256": "3fc352c747478e4d338736b6bfde56ca1dabfe2f9e8db00433ddeb685ecfb126",
+      "threshold": 0.9426065800930337,
+      "event_hits": 12,
+      "event_denominator": 24,
+      "event_recall": 0.5,
+      "false_events": 0,
+      "valid_charge_hours": 2.3,
+      "false_events_per_1000h": 0.0,
+      "median_lead_seconds": 75.0,
+      "p10_lead_seconds": 45.0,
+      "paired_events": 12,
+      "paired_median_gain_seconds": 0.0,
+      "paired_p10_gain_seconds": 0.0
+    },
+    "p1-gradient-v1": {
+      "model_sha256": "cad37b6ef0430ab7416410dde91765dabaa27669303f4e936ac52bc9a3a6a650",
+      "threshold": 0.9965317146779828,
+      "event_hits": 12,
+      "event_denominator": 24,
+      "event_recall": 0.5,
+      "false_events": 0,
+      "valid_charge_hours": 2.3,
+      "false_events_per_1000h": 0.0,
+      "median_lead_seconds": 105.0,
+      "p10_lead_seconds": 105.0,
+      "paired_events": 12,
+      "paired_median_gain_seconds": 30.0,
+      "paired_p10_gain_seconds": 0.0
+    },
+    "p1-logit-v3-cross": {
+      "model_sha256": "7549e09e19e08d29e38219ce352f5ab1326af2a0d8779e0de8bb250a0ea97453",
+      "threshold": 0.4993379543850653,
+      "event_hits": 12,
+      "event_denominator": 24,
+      "event_recall": 0.5,
+      "false_events": 0,
+      "valid_charge_hours": 2.3,
+      "false_events_per_1000h": 0.0,
+      "median_lead_seconds": 105.0,
+      "p10_lead_seconds": 105.0,
+      "paired_events": 12,
+      "paired_median_gain_seconds": 30.0,
+      "paired_p10_gain_seconds": 0.0
+    },
+    "p1-ols-v2-cross": {
+      "model_sha256": "229affa1d525ad78447330cfd37f13520f30e46c2eb161a80db5913052acc806",
+      "threshold": 0.4803691705499788,
+      "event_hits": 12,
+      "event_denominator": 24,
+      "event_recall": 0.5,
+      "false_events": 0,
+      "valid_charge_hours": 2.3,
+      "false_events_per_1000h": 0.0,
+      "median_lead_seconds": 105.0,
+      "p10_lead_seconds": 105.0,
+      "paired_events": 12,
+      "paired_median_gain_seconds": 30.0,
+      "paired_p10_gain_seconds": 0.0
+    },
+    "p1-gradient-v2-cross": {
+      "model_sha256": "3f66083a28e0760609f67d41b4e34ae585ae257ecf4f53ea0f4be929013b60a4",
+      "threshold": 0.4998785606999023,
+      "event_hits": 12,
+      "event_denominator": 24,
+      "event_recall": 0.5,
+      "false_events": 0,
+      "valid_charge_hours": 2.3,
+      "false_events_per_1000h": 0.0,
+      "median_lead_seconds": 105.0,
+      "p10_lead_seconds": 105.0,
+      "paired_events": 12,
+      "paired_median_gain_seconds": 30.0,
+      "paired_p10_gain_seconds": 0.0
+    }
+  },
+  "failures": {
+    "p1-logit-v2": [
+      {
+        "scenario": "early_frozen",
+        "seed": 81006101,
+        "reason": "no_pre_red_hit"
+      },
+      {
+        "scenario": "early_frozen",
+        "seed": 81006102,
+        "reason": "no_pre_red_hit"
+      },
+      {
+        "scenario": "early_frozen",
+        "seed": 81006103,
+        "reason": "no_pre_red_hit"
+      },
+      {
+        "scenario": "early_frozen",
+        "seed": 81006104,
+        "reason": "no_pre_red_hit"
+      },
+      {
+        "scenario": "early_frozen",
+        "seed": 81006105,
+        "reason": "no_pre_red_hit"
+      },
+      {
+        "scenario": "early_frozen",
+        "seed": 81006106,
+        "reason": "no_pre_red_hit"
+      },
+      {
+        "scenario": "early_missing_cell",
+        "seed": 81006107,
+        "reason": "no_pre_red_hit"
+      },
+      {
+        "scenario": "early_missing_cell",
+        "seed": 81006108,
+        "reason": "no_pre_red_hit"
+      },
+      {
+        "scenario": "early_missing_cell",
+        "seed": 81006109,
+        "reason": "no_pre_red_hit"
+      },
+      {
+        "scenario": "early_missing_cell",
+        "seed": 81006110,
+        "reason": "no_pre_red_hit"
+      },
+      {
+        "scenario": "early_missing_cell",
+        "seed": 81006111,
+        "reason": "no_pre_red_hit"
+      },
+      {
+        "scenario": "early_missing_cell",
+        "seed": 81006112,
+        "reason": "no_pre_red_hit"
+      }
+    ],
+    "p1-ols-v1": [
+      {
+        "scenario": "early_frozen",
+        "seed": 81006101,
+        "reason": "no_pre_red_hit"
+      },
+      {
+        "scenario": "early_frozen",
+        "seed": 81006102,
+        "reason": "no_pre_red_hit"
+      },
+      {
+        "scenario": "early_frozen",
+        "seed": 81006103,
+        "reason": "no_pre_red_hit"
+      },
+      {
+        "scenario": "early_frozen",
+        "seed": 81006104,
+        "reason": "no_pre_red_hit"
+      },
+      {
+        "scenario": "early_frozen",
+        "seed": 81006105,
+        "reason": "no_pre_red_hit"
+      },
+      {
+        "scenario": "early_frozen",
+        "seed": 81006106,
+        "reason": "no_pre_red_hit"
+      },
+      {
+        "scenario": "early_missing_cell",
+        "seed": 81006107,
+        "reason": "no_pre_red_hit"
+      },
+      {
+        "scenario": "early_missing_cell",
+        "seed": 81006108,
+        "reason": "no_pre_red_hit"
+      },
+      {
+        "scenario": "early_missing_cell",
+        "seed": 81006109,
+        "reason": "no_pre_red_hit"
+      },
+      {
+        "scenario": "early_missing_cell",
+        "seed": 81006110,
+        "reason": "no_pre_red_hit"
+      },
+      {
+        "scenario": "early_missing_cell",
+        "seed": 81006111,
+        "reason": "no_pre_red_hit"
+      },
+      {
+        "scenario": "early_missing_cell",
+        "seed": 81006112,
+        "reason": "no_pre_red_hit"
+      }
+    ],
+    "p1-gradient-v1": [
+      {
+        "scenario": "early_frozen",
+        "seed": 81006101,
+        "reason": "no_pre_red_hit"
+      },
+      {
+        "scenario": "early_frozen",
+        "seed": 81006102,
+        "reason": "no_pre_red_hit"
+      },
+      {
+        "scenario": "early_frozen",
+        "seed": 81006103,
+        "reason": "no_pre_red_hit"
+      },
+      {
+        "scenario": "early_frozen",
+        "seed": 81006104,
+        "reason": "no_pre_red_hit"
+      },
+      {
+        "scenario": "early_frozen",
+        "seed": 81006105,
+        "reason": "no_pre_red_hit"
+      },
+      {
+        "scenario": "early_frozen",
+        "seed": 81006106,
+        "reason": "no_pre_red_hit"
+      },
+      {
+        "scenario": "early_missing_cell",
+        "seed": 81006107,
+        "reason": "no_pre_red_hit"
+      },
+      {
+        "scenario": "early_missing_cell",
+        "seed": 81006108,
+        "reason": "no_pre_red_hit"
+      },
+      {
+        "scenario": "early_missing_cell",
+        "seed": 81006109,
+        "reason": "no_pre_red_hit"
+      },
+      {
+        "scenario": "early_missing_cell",
+        "seed": 81006110,
+        "reason": "no_pre_red_hit"
+      },
+      {
+        "scenario": "early_missing_cell",
+        "seed": 81006111,
+        "reason": "no_pre_red_hit"
+      },
+      {
+        "scenario": "early_missing_cell",
+        "seed": 81006112,
+        "reason": "no_pre_red_hit"
+      }
+    ],
+    "p1-logit-v3-cross": [
+      {
+        "scenario": "early_frozen",
+        "seed": 81006101,
+        "reason": "no_pre_red_hit"
+      },
+      {
+        "scenario": "early_frozen",
+        "seed": 81006102,
+        "reason": "no_pre_red_hit"
+      },
+      {
+        "scenario": "early_frozen",
+        "seed": 81006103,
+        "reason": "no_pre_red_hit"
+      },
+      {
+        "scenario": "early_frozen",
+        "seed": 81006104,
+        "reason": "no_pre_red_hit"
+      },
+      {
+        "scenario": "early_frozen",
+        "seed": 81006105,
+        "reason": "no_pre_red_hit"
+      },
+      {
+        "scenario": "early_frozen",
+        "seed": 81006106,
+        "reason": "no_pre_red_hit"
+      },
+      {
+        "scenario": "early_missing_cell",
+        "seed": 81006107,
+        "reason": "no_pre_red_hit"
+      },
+      {
+        "scenario": "early_missing_cell",
+        "seed": 81006108,
+        "reason": "no_pre_red_hit"
+      },
+      {
+        "scenario": "early_missing_cell",
+        "seed": 81006109,
+        "reason": "no_pre_red_hit"
+      },
+      {
+        "scenario": "early_missing_cell",
+        "seed": 81006110,
+        "reason": "no_pre_red_hit"
+      },
+      {
+        "scenario": "early_missing_cell",
+        "seed": 81006111,
+        "reason": "no_pre_red_hit"
+      },
+      {
+        "scenario": "early_missing_cell",
+        "seed": 81006112,
+        "reason": "no_pre_red_hit"
+      }
+    ],
+    "p1-ols-v2-cross": [
+      {
+        "scenario": "early_frozen",
+        "seed": 81006101,
+        "reason": "no_pre_red_hit"
+      },
+      {
+        "scenario": "early_frozen",
+        "seed": 81006102,
+        "reason": "no_pre_red_hit"
+      },
+      {
+        "scenario": "early_frozen",
+        "seed": 81006103,
+        "reason": "no_pre_red_hit"
+      },
+      {
+        "scenario": "early_frozen",
+        "seed": 81006104,
+        "reason": "no_pre_red_hit"
+      },
+      {
+        "scenario": "early_frozen",
+        "seed": 81006105,
+        "reason": "no_pre_red_hit"
+      },
+      {
+        "scenario": "early_frozen",
+        "seed": 81006106,
+        "reason": "no_pre_red_hit"
+      },
+      {
+        "scenario": "early_missing_cell",
+        "seed": 81006107,
+        "reason": "no_pre_red_hit"
+      },
+      {
+        "scenario": "early_missing_cell",
+        "seed": 81006108,
+        "reason": "no_pre_red_hit"
+      },
+      {
+        "scenario": "early_missing_cell",
+        "seed": 81006109,
+        "reason": "no_pre_red_hit"
+      },
+      {
+        "scenario": "early_missing_cell",
+        "seed": 81006110,
+        "reason": "no_pre_red_hit"
+      },
+      {
+        "scenario": "early_missing_cell",
+        "seed": 81006111,
+        "reason": "no_pre_red_hit"
+      },
+      {
+        "scenario": "early_missing_cell",
+        "seed": 81006112,
+        "reason": "no_pre_red_hit"
+      }
+    ],
+    "p1-gradient-v2-cross": [
+      {
+        "scenario": "early_frozen",
+        "seed": 81006101,
+        "reason": "no_pre_red_hit"
+      },
+      {
+        "scenario": "early_frozen",
+        "seed": 81006102,
+        "reason": "no_pre_red_hit"
+      },
+      {
+        "scenario": "early_frozen",
+        "seed": 81006103,
+        "reason": "no_pre_red_hit"
+      },
+      {
+        "scenario": "early_frozen",
+        "seed": 81006104,
+        "reason": "no_pre_red_hit"
+      },
+      {
+        "scenario": "early_frozen",
+        "seed": 81006105,
+        "reason": "no_pre_red_hit"
+      },
+      {
+        "scenario": "early_frozen",
+        "seed": 81006106,
+        "reason": "no_pre_red_hit"
+      },
+      {
+        "scenario": "early_missing_cell",
+        "seed": 81006107,
+        "reason": "no_pre_red_hit"
+      },
+      {
+        "scenario": "early_missing_cell",
+        "seed": 81006108,
+        "reason": "no_pre_red_hit"
+      },
+      {
+        "scenario": "early_missing_cell",
+        "seed": 81006109,
+        "reason": "no_pre_red_hit"
+      },
+      {
+        "scenario": "early_missing_cell",
+        "seed": 81006110,
+        "reason": "no_pre_red_hit"
+      },
+      {
+        "scenario": "early_missing_cell",
+        "seed": 81006111,
+        "reason": "no_pre_red_hit"
+      },
+      {
+        "scenario": "early_missing_cell",
+        "seed": 81006112,
+        "reason": "no_pre_red_hit"
+      }
+    ]
+  },
+  "regression": {
+    "history_hash": "56ae06c80422dd954c6fa66161aa9996dd230c0e525c10e65129a4b69a4c0519",
+    "soh": 88.78311611520934,
+    "rul_days": 241.92641052120553,
+    "missing_history": "unavailable",
+    "ride": 26.369507219970618,
+    "ride_forecast_hash": "8335f8582325bef770280c460b99cfcd90287ae7338fee9ff7b7fe62f88493c6",
+    "empty_ride": null
+  },
+  "runs": [
+    {
+      "scenario": "early_frozen",
+      "seed": 81006101,
+      "input_sha256": "d9143825711885033cd7af92a46fbc8e5541d57ee41ab1dc26d9adaa41085fc4",
+      "profile": {
+        "ambient_temp_c": 24.0,
+        "charge_current_a": 3.2,
+        "initial_soc_pct": 35.0,
+        "noise_scale": 1.0,
+        "onset_window": 14,
+        "fault_scale": 1.0,
+        "duration_windows": null,
+        "window_count": 48
+      },
+      "event_seq": 555,
+      "first_rule_red_window": 18,
+      "total_windows": 48,
+      "eligible_windows": 10,
+      "scorable_windows": 2,
+      "valid_cc_seconds": 120,
+      "rejections": {
+        "non_charging_window": 2,
+        "constant_temperature_channel": 6
+      },
+      "all_outside_or_rejected": {
+        "outside_cc": 8,
+        "non_charging_window": 2,
+        "constant_temperature_channel": 6,
+        "post_red": 30
+      },
+      "expected_rejections": 6,
+      "incorrectly_scored": [],
+      "scored_after_red": 0,
+      "models": {
+        "p1-logit-v2": {
+          "event_lead": null,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-ols-v1": {
+          "event_lead": null,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-gradient-v1": {
+          "event_lead": null,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-logit-v3-cross": {
+          "event_lead": null,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-ols-v2-cross": {
+          "event_lead": null,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-gradient-v2-cross": {
+          "event_lead": null,
+          "false_events": 0,
+          "false_windows": []
+        }
+      }
+    },
+    {
+      "scenario": "early_frozen",
+      "seed": 81006102,
+      "input_sha256": "ff51d3d32fd3a1084e772b65ec55ea807e9e0f1300cd7e31b141eb91aefeb1ad",
+      "profile": {
+        "ambient_temp_c": 24.0,
+        "charge_current_a": 3.2,
+        "initial_soc_pct": 35.0,
+        "noise_scale": 1.0,
+        "onset_window": 14,
+        "fault_scale": 1.0,
+        "duration_windows": null,
+        "window_count": 48
+      },
+      "event_seq": 555,
+      "first_rule_red_window": 18,
+      "total_windows": 48,
+      "eligible_windows": 10,
+      "scorable_windows": 2,
+      "valid_cc_seconds": 120,
+      "rejections": {
+        "non_charging_window": 2,
+        "constant_temperature_channel": 6
+      },
+      "all_outside_or_rejected": {
+        "outside_cc": 8,
+        "non_charging_window": 2,
+        "constant_temperature_channel": 6,
+        "post_red": 30
+      },
+      "expected_rejections": 6,
+      "incorrectly_scored": [],
+      "scored_after_red": 0,
+      "models": {
+        "p1-logit-v2": {
+          "event_lead": null,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-ols-v1": {
+          "event_lead": null,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-gradient-v1": {
+          "event_lead": null,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-logit-v3-cross": {
+          "event_lead": null,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-ols-v2-cross": {
+          "event_lead": null,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-gradient-v2-cross": {
+          "event_lead": null,
+          "false_events": 0,
+          "false_windows": []
+        }
+      }
+    },
+    {
+      "scenario": "early_frozen",
+      "seed": 81006103,
+      "input_sha256": "c30f3413e778936946334dc8767bd51e10584bc02fe8701848c9e0fcec5c76dc",
+      "profile": {
+        "ambient_temp_c": 24.0,
+        "charge_current_a": 3.2,
+        "initial_soc_pct": 35.0,
+        "noise_scale": 1.0,
+        "onset_window": 14,
+        "fault_scale": 1.0,
+        "duration_windows": null,
+        "window_count": 48
+      },
+      "event_seq": 555,
+      "first_rule_red_window": 18,
+      "total_windows": 48,
+      "eligible_windows": 10,
+      "scorable_windows": 2,
+      "valid_cc_seconds": 120,
+      "rejections": {
+        "non_charging_window": 2,
+        "constant_temperature_channel": 6
+      },
+      "all_outside_or_rejected": {
+        "outside_cc": 8,
+        "non_charging_window": 2,
+        "constant_temperature_channel": 6,
+        "post_red": 30
+      },
+      "expected_rejections": 6,
+      "incorrectly_scored": [],
+      "scored_after_red": 0,
+      "models": {
+        "p1-logit-v2": {
+          "event_lead": null,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-ols-v1": {
+          "event_lead": null,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-gradient-v1": {
+          "event_lead": null,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-logit-v3-cross": {
+          "event_lead": null,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-ols-v2-cross": {
+          "event_lead": null,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-gradient-v2-cross": {
+          "event_lead": null,
+          "false_events": 0,
+          "false_windows": []
+        }
+      }
+    },
+    {
+      "scenario": "early_frozen",
+      "seed": 81006104,
+      "input_sha256": "c8fef44b299a21198399ec1b00e1632176c0482c2be811fb0ffad68248afeea8",
+      "profile": {
+        "ambient_temp_c": 24.0,
+        "charge_current_a": 3.2,
+        "initial_soc_pct": 35.0,
+        "noise_scale": 1.0,
+        "onset_window": 14,
+        "fault_scale": 1.0,
+        "duration_windows": null,
+        "window_count": 48
+      },
+      "event_seq": 555,
+      "first_rule_red_window": 18,
+      "total_windows": 48,
+      "eligible_windows": 10,
+      "scorable_windows": 2,
+      "valid_cc_seconds": 120,
+      "rejections": {
+        "non_charging_window": 2,
+        "constant_temperature_channel": 6
+      },
+      "all_outside_or_rejected": {
+        "outside_cc": 8,
+        "non_charging_window": 2,
+        "constant_temperature_channel": 6,
+        "post_red": 30
+      },
+      "expected_rejections": 6,
+      "incorrectly_scored": [],
+      "scored_after_red": 0,
+      "models": {
+        "p1-logit-v2": {
+          "event_lead": null,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-ols-v1": {
+          "event_lead": null,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-gradient-v1": {
+          "event_lead": null,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-logit-v3-cross": {
+          "event_lead": null,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-ols-v2-cross": {
+          "event_lead": null,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-gradient-v2-cross": {
+          "event_lead": null,
+          "false_events": 0,
+          "false_windows": []
+        }
+      }
+    },
+    {
+      "scenario": "early_frozen",
+      "seed": 81006105,
+      "input_sha256": "401604d54d92e0cb8149de1a05826da0079def75db3c7ad2049264d17278f6b2",
+      "profile": {
+        "ambient_temp_c": 24.0,
+        "charge_current_a": 3.2,
+        "initial_soc_pct": 35.0,
+        "noise_scale": 1.0,
+        "onset_window": 14,
+        "fault_scale": 1.0,
+        "duration_windows": null,
+        "window_count": 48
+      },
+      "event_seq": 555,
+      "first_rule_red_window": 18,
+      "total_windows": 48,
+      "eligible_windows": 10,
+      "scorable_windows": 2,
+      "valid_cc_seconds": 120,
+      "rejections": {
+        "non_charging_window": 2,
+        "constant_temperature_channel": 6
+      },
+      "all_outside_or_rejected": {
+        "outside_cc": 8,
+        "non_charging_window": 2,
+        "constant_temperature_channel": 6,
+        "post_red": 30
+      },
+      "expected_rejections": 6,
+      "incorrectly_scored": [],
+      "scored_after_red": 0,
+      "models": {
+        "p1-logit-v2": {
+          "event_lead": null,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-ols-v1": {
+          "event_lead": null,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-gradient-v1": {
+          "event_lead": null,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-logit-v3-cross": {
+          "event_lead": null,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-ols-v2-cross": {
+          "event_lead": null,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-gradient-v2-cross": {
+          "event_lead": null,
+          "false_events": 0,
+          "false_windows": []
+        }
+      }
+    },
+    {
+      "scenario": "early_frozen",
+      "seed": 81006106,
+      "input_sha256": "928dd58c43d5d8fb19f20b613a1d7239423559d98f0ab83002b46c9998476623",
+      "profile": {
+        "ambient_temp_c": 24.0,
+        "charge_current_a": 3.2,
+        "initial_soc_pct": 35.0,
+        "noise_scale": 1.0,
+        "onset_window": 14,
+        "fault_scale": 1.0,
+        "duration_windows": null,
+        "window_count": 48
+      },
+      "event_seq": 555,
+      "first_rule_red_window": 18,
+      "total_windows": 48,
+      "eligible_windows": 10,
+      "scorable_windows": 2,
+      "valid_cc_seconds": 120,
+      "rejections": {
+        "non_charging_window": 2,
+        "constant_temperature_channel": 6
+      },
+      "all_outside_or_rejected": {
+        "outside_cc": 8,
+        "non_charging_window": 2,
+        "constant_temperature_channel": 6,
+        "post_red": 30
+      },
+      "expected_rejections": 6,
+      "incorrectly_scored": [],
+      "scored_after_red": 0,
+      "models": {
+        "p1-logit-v2": {
+          "event_lead": null,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-ols-v1": {
+          "event_lead": null,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-gradient-v1": {
+          "event_lead": null,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-logit-v3-cross": {
+          "event_lead": null,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-ols-v2-cross": {
+          "event_lead": null,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-gradient-v2-cross": {
+          "event_lead": null,
+          "false_events": 0,
+          "false_windows": []
+        }
+      }
+    },
+    {
+      "scenario": "early_missing_cell",
+      "seed": 81006107,
+      "input_sha256": "e545e281dedfdeca95793dca74820bb548d5eadafba7f3c67910198356c795ab",
+      "profile": {
+        "ambient_temp_c": 24.0,
+        "charge_current_a": 3.2,
+        "initial_soc_pct": 35.0,
+        "noise_scale": 1.0,
+        "onset_window": 14,
+        "fault_scale": 1.0,
+        "duration_windows": null,
+        "window_count": 48
+      },
+      "event_seq": 555,
+      "first_rule_red_window": 16,
+      "total_windows": 48,
+      "eligible_windows": 8,
+      "scorable_windows": 2,
+      "valid_cc_seconds": 120,
+      "rejections": {
+        "non_charging_window": 2,
+        "incomplete_cell_voltages": 4
+      },
+      "all_outside_or_rejected": {
+        "outside_cc": 8,
+        "non_charging_window": 2,
+        "incomplete_cell_voltages": 4,
+        "post_red": 32
+      },
+      "expected_rejections": 4,
+      "incorrectly_scored": [],
+      "scored_after_red": 0,
+      "models": {
+        "p1-logit-v2": {
+          "event_lead": null,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-ols-v1": {
+          "event_lead": null,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-gradient-v1": {
+          "event_lead": null,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-logit-v3-cross": {
+          "event_lead": null,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-ols-v2-cross": {
+          "event_lead": null,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-gradient-v2-cross": {
+          "event_lead": null,
+          "false_events": 0,
+          "false_windows": []
+        }
+      }
+    },
+    {
+      "scenario": "early_missing_cell",
+      "seed": 81006108,
+      "input_sha256": "ad2065a92b4541682dca81af657be1348e76e5b4d4043e0a3968a38f141ffaaa",
+      "profile": {
+        "ambient_temp_c": 24.0,
+        "charge_current_a": 3.2,
+        "initial_soc_pct": 35.0,
+        "noise_scale": 1.0,
+        "onset_window": 14,
+        "fault_scale": 1.0,
+        "duration_windows": null,
+        "window_count": 48
+      },
+      "event_seq": 555,
+      "first_rule_red_window": 16,
+      "total_windows": 48,
+      "eligible_windows": 8,
+      "scorable_windows": 2,
+      "valid_cc_seconds": 120,
+      "rejections": {
+        "non_charging_window": 2,
+        "incomplete_cell_voltages": 4
+      },
+      "all_outside_or_rejected": {
+        "outside_cc": 8,
+        "non_charging_window": 2,
+        "incomplete_cell_voltages": 4,
+        "post_red": 32
+      },
+      "expected_rejections": 4,
+      "incorrectly_scored": [],
+      "scored_after_red": 0,
+      "models": {
+        "p1-logit-v2": {
+          "event_lead": null,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-ols-v1": {
+          "event_lead": null,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-gradient-v1": {
+          "event_lead": null,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-logit-v3-cross": {
+          "event_lead": null,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-ols-v2-cross": {
+          "event_lead": null,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-gradient-v2-cross": {
+          "event_lead": null,
+          "false_events": 0,
+          "false_windows": []
+        }
+      }
+    },
+    {
+      "scenario": "early_missing_cell",
+      "seed": 81006109,
+      "input_sha256": "4f6d5b942eebe9d1218abc0b10b43464fe8be25416743a581f006cdffe702af0",
+      "profile": {
+        "ambient_temp_c": 24.0,
+        "charge_current_a": 3.2,
+        "initial_soc_pct": 35.0,
+        "noise_scale": 1.0,
+        "onset_window": 14,
+        "fault_scale": 1.0,
+        "duration_windows": null,
+        "window_count": 48
+      },
+      "event_seq": 555,
+      "first_rule_red_window": 16,
+      "total_windows": 48,
+      "eligible_windows": 8,
+      "scorable_windows": 2,
+      "valid_cc_seconds": 120,
+      "rejections": {
+        "non_charging_window": 2,
+        "incomplete_cell_voltages": 4
+      },
+      "all_outside_or_rejected": {
+        "outside_cc": 8,
+        "non_charging_window": 2,
+        "incomplete_cell_voltages": 4,
+        "post_red": 32
+      },
+      "expected_rejections": 4,
+      "incorrectly_scored": [],
+      "scored_after_red": 0,
+      "models": {
+        "p1-logit-v2": {
+          "event_lead": null,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-ols-v1": {
+          "event_lead": null,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-gradient-v1": {
+          "event_lead": null,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-logit-v3-cross": {
+          "event_lead": null,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-ols-v2-cross": {
+          "event_lead": null,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-gradient-v2-cross": {
+          "event_lead": null,
+          "false_events": 0,
+          "false_windows": []
+        }
+      }
+    },
+    {
+      "scenario": "early_missing_cell",
+      "seed": 81006110,
+      "input_sha256": "2ad24536393986f4d3fe5a5c81fa6330b0d93c50d9c9cc084d9fe96877230a35",
+      "profile": {
+        "ambient_temp_c": 24.0,
+        "charge_current_a": 3.2,
+        "initial_soc_pct": 35.0,
+        "noise_scale": 1.0,
+        "onset_window": 14,
+        "fault_scale": 1.0,
+        "duration_windows": null,
+        "window_count": 48
+      },
+      "event_seq": 555,
+      "first_rule_red_window": 16,
+      "total_windows": 48,
+      "eligible_windows": 8,
+      "scorable_windows": 2,
+      "valid_cc_seconds": 120,
+      "rejections": {
+        "non_charging_window": 2,
+        "incomplete_cell_voltages": 4
+      },
+      "all_outside_or_rejected": {
+        "outside_cc": 8,
+        "non_charging_window": 2,
+        "incomplete_cell_voltages": 4,
+        "post_red": 32
+      },
+      "expected_rejections": 4,
+      "incorrectly_scored": [],
+      "scored_after_red": 0,
+      "models": {
+        "p1-logit-v2": {
+          "event_lead": null,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-ols-v1": {
+          "event_lead": null,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-gradient-v1": {
+          "event_lead": null,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-logit-v3-cross": {
+          "event_lead": null,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-ols-v2-cross": {
+          "event_lead": null,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-gradient-v2-cross": {
+          "event_lead": null,
+          "false_events": 0,
+          "false_windows": []
+        }
+      }
+    },
+    {
+      "scenario": "early_missing_cell",
+      "seed": 81006111,
+      "input_sha256": "443fff4b23d2fb956e9e0d84c157c4c2a165faaf83bd05abd21b7b45f123e096",
+      "profile": {
+        "ambient_temp_c": 24.0,
+        "charge_current_a": 3.2,
+        "initial_soc_pct": 35.0,
+        "noise_scale": 1.0,
+        "onset_window": 14,
+        "fault_scale": 1.0,
+        "duration_windows": null,
+        "window_count": 48
+      },
+      "event_seq": 555,
+      "first_rule_red_window": 16,
+      "total_windows": 48,
+      "eligible_windows": 8,
+      "scorable_windows": 2,
+      "valid_cc_seconds": 120,
+      "rejections": {
+        "non_charging_window": 2,
+        "incomplete_cell_voltages": 4
+      },
+      "all_outside_or_rejected": {
+        "outside_cc": 8,
+        "non_charging_window": 2,
+        "incomplete_cell_voltages": 4,
+        "post_red": 32
+      },
+      "expected_rejections": 4,
+      "incorrectly_scored": [],
+      "scored_after_red": 0,
+      "models": {
+        "p1-logit-v2": {
+          "event_lead": null,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-ols-v1": {
+          "event_lead": null,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-gradient-v1": {
+          "event_lead": null,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-logit-v3-cross": {
+          "event_lead": null,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-ols-v2-cross": {
+          "event_lead": null,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-gradient-v2-cross": {
+          "event_lead": null,
+          "false_events": 0,
+          "false_windows": []
+        }
+      }
+    },
+    {
+      "scenario": "early_missing_cell",
+      "seed": 81006112,
+      "input_sha256": "6ae34322a189b4b9cca5533fd58e6611580af1fcd47703444665f3fc9f448436",
+      "profile": {
+        "ambient_temp_c": 24.0,
+        "charge_current_a": 3.2,
+        "initial_soc_pct": 35.0,
+        "noise_scale": 1.0,
+        "onset_window": 14,
+        "fault_scale": 1.0,
+        "duration_windows": null,
+        "window_count": 48
+      },
+      "event_seq": 555,
+      "first_rule_red_window": 16,
+      "total_windows": 48,
+      "eligible_windows": 8,
+      "scorable_windows": 2,
+      "valid_cc_seconds": 120,
+      "rejections": {
+        "non_charging_window": 2,
+        "incomplete_cell_voltages": 4
+      },
+      "all_outside_or_rejected": {
+        "outside_cc": 8,
+        "non_charging_window": 2,
+        "incomplete_cell_voltages": 4,
+        "post_red": 32
+      },
+      "expected_rejections": 4,
+      "incorrectly_scored": [],
+      "scored_after_red": 0,
+      "models": {
+        "p1-logit-v2": {
+          "event_lead": null,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-ols-v1": {
+          "event_lead": null,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-gradient-v1": {
+          "event_lead": null,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-logit-v3-cross": {
+          "event_lead": null,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-ols-v2-cross": {
+          "event_lead": null,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-gradient-v2-cross": {
+          "event_lead": null,
+          "false_events": 0,
+          "false_windows": []
+        }
+      }
+    },
+    {
+      "scenario": "weak_noisy",
+      "seed": 81006113,
+      "input_sha256": "d01dad790e6aa0f152ccacca6e45bd9f8fc08fdd979781567cb5d3ff2be45296",
+      "profile": {
+        "ambient_temp_c": 24.0,
+        "charge_current_a": 3.2,
+        "initial_soc_pct": 35.0,
+        "noise_scale": 4.0,
+        "onset_window": 14,
+        "fault_scale": 0.6,
+        "duration_windows": null,
+        "window_count": 48
+      },
+      "event_seq": 555,
+      "first_rule_red_window": 18,
+      "total_windows": 48,
+      "eligible_windows": 10,
+      "scorable_windows": 8,
+      "valid_cc_seconds": 300,
+      "rejections": {
+        "non_charging_window": 2
+      },
+      "all_outside_or_rejected": {
+        "outside_cc": 8,
+        "non_charging_window": 2,
+        "post_red": 30
+      },
+      "expected_rejections": 0,
+      "incorrectly_scored": [],
+      "scored_after_red": 0,
+      "models": {
+        "p1-logit-v2": {
+          "event_lead": 45,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-ols-v1": {
+          "event_lead": 45,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-gradient-v1": {
+          "event_lead": 105,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-logit-v3-cross": {
+          "event_lead": 105,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-ols-v2-cross": {
+          "event_lead": 105,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-gradient-v2-cross": {
+          "event_lead": 105,
+          "false_events": 0,
+          "false_windows": []
+        }
+      }
+    },
+    {
+      "scenario": "weak_noisy",
+      "seed": 81006114,
+      "input_sha256": "d517b08a5196a538b7c7fe1df870083189db91e81abcf54937dc757519297c89",
+      "profile": {
+        "ambient_temp_c": 24.0,
+        "charge_current_a": 3.2,
+        "initial_soc_pct": 35.0,
+        "noise_scale": 4.0,
+        "onset_window": 14,
+        "fault_scale": 0.6,
+        "duration_windows": null,
+        "window_count": 48
+      },
+      "event_seq": 555,
+      "first_rule_red_window": 18,
+      "total_windows": 48,
+      "eligible_windows": 10,
+      "scorable_windows": 8,
+      "valid_cc_seconds": 300,
+      "rejections": {
+        "non_charging_window": 2
+      },
+      "all_outside_or_rejected": {
+        "outside_cc": 8,
+        "non_charging_window": 2,
+        "post_red": 30
+      },
+      "expected_rejections": 0,
+      "incorrectly_scored": [],
+      "scored_after_red": 0,
+      "models": {
+        "p1-logit-v2": {
+          "event_lead": 45,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-ols-v1": {
+          "event_lead": 45,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-gradient-v1": {
+          "event_lead": 105,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-logit-v3-cross": {
+          "event_lead": 105,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-ols-v2-cross": {
+          "event_lead": 105,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-gradient-v2-cross": {
+          "event_lead": 105,
+          "false_events": 0,
+          "false_windows": []
+        }
+      }
+    },
+    {
+      "scenario": "weak_noisy",
+      "seed": 81006115,
+      "input_sha256": "2b814861f89bf645c7a5731ddd36ba0e692486c9a90cb41c0e9a61ed82c24a96",
+      "profile": {
+        "ambient_temp_c": 24.0,
+        "charge_current_a": 3.2,
+        "initial_soc_pct": 35.0,
+        "noise_scale": 4.0,
+        "onset_window": 14,
+        "fault_scale": 0.6,
+        "duration_windows": null,
+        "window_count": 48
+      },
+      "event_seq": 555,
+      "first_rule_red_window": 18,
+      "total_windows": 48,
+      "eligible_windows": 10,
+      "scorable_windows": 8,
+      "valid_cc_seconds": 300,
+      "rejections": {
+        "non_charging_window": 2
+      },
+      "all_outside_or_rejected": {
+        "outside_cc": 8,
+        "non_charging_window": 2,
+        "post_red": 30
+      },
+      "expected_rejections": 0,
+      "incorrectly_scored": [],
+      "scored_after_red": 0,
+      "models": {
+        "p1-logit-v2": {
+          "event_lead": 45,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-ols-v1": {
+          "event_lead": 45,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-gradient-v1": {
+          "event_lead": 105,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-logit-v3-cross": {
+          "event_lead": 105,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-ols-v2-cross": {
+          "event_lead": 105,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-gradient-v2-cross": {
+          "event_lead": 105,
+          "false_events": 0,
+          "false_windows": []
+        }
+      }
+    },
+    {
+      "scenario": "weak_noisy",
+      "seed": 81006116,
+      "input_sha256": "b102ef3f18af191a34007025d933666d53dcaaca382989ab2a105f5335eced23",
+      "profile": {
+        "ambient_temp_c": 24.0,
+        "charge_current_a": 3.2,
+        "initial_soc_pct": 35.0,
+        "noise_scale": 4.0,
+        "onset_window": 14,
+        "fault_scale": 0.6,
+        "duration_windows": null,
+        "window_count": 48
+      },
+      "event_seq": 555,
+      "first_rule_red_window": 18,
+      "total_windows": 48,
+      "eligible_windows": 10,
+      "scorable_windows": 8,
+      "valid_cc_seconds": 300,
+      "rejections": {
+        "non_charging_window": 2
+      },
+      "all_outside_or_rejected": {
+        "outside_cc": 8,
+        "non_charging_window": 2,
+        "post_red": 30
+      },
+      "expected_rejections": 0,
+      "incorrectly_scored": [],
+      "scored_after_red": 0,
+      "models": {
+        "p1-logit-v2": {
+          "event_lead": 45,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-ols-v1": {
+          "event_lead": 45,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-gradient-v1": {
+          "event_lead": 105,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-logit-v3-cross": {
+          "event_lead": 105,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-ols-v2-cross": {
+          "event_lead": 105,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-gradient-v2-cross": {
+          "event_lead": 105,
+          "false_events": 0,
+          "false_windows": []
+        }
+      }
+    },
+    {
+      "scenario": "weak_noisy",
+      "seed": 81006117,
+      "input_sha256": "c19adf81f78ce0704db9d562e4ec812ec018d99286e6dccb18690efcf53c8c05",
+      "profile": {
+        "ambient_temp_c": 24.0,
+        "charge_current_a": 3.2,
+        "initial_soc_pct": 35.0,
+        "noise_scale": 4.0,
+        "onset_window": 14,
+        "fault_scale": 0.6,
+        "duration_windows": null,
+        "window_count": 48
+      },
+      "event_seq": 555,
+      "first_rule_red_window": 18,
+      "total_windows": 48,
+      "eligible_windows": 10,
+      "scorable_windows": 8,
+      "valid_cc_seconds": 300,
+      "rejections": {
+        "non_charging_window": 2
+      },
+      "all_outside_or_rejected": {
+        "outside_cc": 8,
+        "non_charging_window": 2,
+        "post_red": 30
+      },
+      "expected_rejections": 0,
+      "incorrectly_scored": [],
+      "scored_after_red": 0,
+      "models": {
+        "p1-logit-v2": {
+          "event_lead": 45,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-ols-v1": {
+          "event_lead": 45,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-gradient-v1": {
+          "event_lead": 105,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-logit-v3-cross": {
+          "event_lead": 105,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-ols-v2-cross": {
+          "event_lead": 105,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-gradient-v2-cross": {
+          "event_lead": 105,
+          "false_events": 0,
+          "false_windows": []
+        }
+      }
+    },
+    {
+      "scenario": "weak_noisy",
+      "seed": 81006118,
+      "input_sha256": "9b421525567f43602390ee3ca714260848bfc49d55f93a26a3935f6c8ee29dc3",
+      "profile": {
+        "ambient_temp_c": 24.0,
+        "charge_current_a": 3.2,
+        "initial_soc_pct": 35.0,
+        "noise_scale": 4.0,
+        "onset_window": 14,
+        "fault_scale": 0.6,
+        "duration_windows": null,
+        "window_count": 48
+      },
+      "event_seq": 555,
+      "first_rule_red_window": 18,
+      "total_windows": 48,
+      "eligible_windows": 10,
+      "scorable_windows": 8,
+      "valid_cc_seconds": 300,
+      "rejections": {
+        "non_charging_window": 2
+      },
+      "all_outside_or_rejected": {
+        "outside_cc": 8,
+        "non_charging_window": 2,
+        "post_red": 30
+      },
+      "expected_rejections": 0,
+      "incorrectly_scored": [],
+      "scored_after_red": 0,
+      "models": {
+        "p1-logit-v2": {
+          "event_lead": 45,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-ols-v1": {
+          "event_lead": 45,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-gradient-v1": {
+          "event_lead": 105,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-logit-v3-cross": {
+          "event_lead": 105,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-ols-v2-cross": {
+          "event_lead": 105,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-gradient-v2-cross": {
+          "event_lead": 105,
+          "false_events": 0,
+          "false_windows": []
+        }
+      }
+    },
+    {
+      "scenario": "hot_normal",
+      "seed": 81006119,
+      "input_sha256": "2f08ca6b9c6316a4646f2613f6ac374b367c641774515d133dd9f5b2f76538b6",
+      "profile": {
+        "ambient_temp_c": 41.0,
+        "charge_current_a": 3.2,
+        "initial_soc_pct": 35.0,
+        "noise_scale": 1.0,
+        "onset_window": 14,
+        "fault_scale": 1.0,
+        "duration_windows": null,
+        "window_count": 48
+      },
+      "event_seq": null,
+      "first_rule_red_window": null,
+      "total_windows": 48,
+      "eligible_windows": 20,
+      "scorable_windows": 18,
+      "valid_cc_seconds": 600,
+      "rejections": {
+        "non_charging_window": 2
+      },
+      "all_outside_or_rejected": {
+        "outside_cc": 28,
+        "non_charging_window": 2
+      },
+      "expected_rejections": 0,
+      "incorrectly_scored": [],
+      "scored_after_red": 0,
+      "models": {
+        "p1-logit-v2": {
+          "event_lead": null,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-ols-v1": {
+          "event_lead": null,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-gradient-v1": {
+          "event_lead": null,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-logit-v3-cross": {
+          "event_lead": null,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-ols-v2-cross": {
+          "event_lead": null,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-gradient-v2-cross": {
+          "event_lead": null,
+          "false_events": 0,
+          "false_windows": []
+        }
+      }
+    },
+    {
+      "scenario": "hot_normal",
+      "seed": 81006120,
+      "input_sha256": "e0dac6f349f3cdde8807613224eb2a11c4322bcace8b5a509b51f8e98fa4de34",
+      "profile": {
+        "ambient_temp_c": 41.0,
+        "charge_current_a": 3.2,
+        "initial_soc_pct": 35.0,
+        "noise_scale": 1.0,
+        "onset_window": 14,
+        "fault_scale": 1.0,
+        "duration_windows": null,
+        "window_count": 48
+      },
+      "event_seq": null,
+      "first_rule_red_window": null,
+      "total_windows": 48,
+      "eligible_windows": 20,
+      "scorable_windows": 18,
+      "valid_cc_seconds": 600,
+      "rejections": {
+        "non_charging_window": 2
+      },
+      "all_outside_or_rejected": {
+        "outside_cc": 28,
+        "non_charging_window": 2
+      },
+      "expected_rejections": 0,
+      "incorrectly_scored": [],
+      "scored_after_red": 0,
+      "models": {
+        "p1-logit-v2": {
+          "event_lead": null,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-ols-v1": {
+          "event_lead": null,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-gradient-v1": {
+          "event_lead": null,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-logit-v3-cross": {
+          "event_lead": null,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-ols-v2-cross": {
+          "event_lead": null,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-gradient-v2-cross": {
+          "event_lead": null,
+          "false_events": 0,
+          "false_windows": []
+        }
+      }
+    },
+    {
+      "scenario": "hot_normal",
+      "seed": 81006121,
+      "input_sha256": "ab4bc9d65a2923e47a96cdd53f8a23fcfdfd6edd4690fabceaea8fb4f07aae5d",
+      "profile": {
+        "ambient_temp_c": 41.0,
+        "charge_current_a": 3.2,
+        "initial_soc_pct": 35.0,
+        "noise_scale": 1.0,
+        "onset_window": 14,
+        "fault_scale": 1.0,
+        "duration_windows": null,
+        "window_count": 48
+      },
+      "event_seq": null,
+      "first_rule_red_window": null,
+      "total_windows": 48,
+      "eligible_windows": 20,
+      "scorable_windows": 18,
+      "valid_cc_seconds": 600,
+      "rejections": {
+        "non_charging_window": 2
+      },
+      "all_outside_or_rejected": {
+        "outside_cc": 28,
+        "non_charging_window": 2
+      },
+      "expected_rejections": 0,
+      "incorrectly_scored": [],
+      "scored_after_red": 0,
+      "models": {
+        "p1-logit-v2": {
+          "event_lead": null,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-ols-v1": {
+          "event_lead": null,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-gradient-v1": {
+          "event_lead": null,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-logit-v3-cross": {
+          "event_lead": null,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-ols-v2-cross": {
+          "event_lead": null,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-gradient-v2-cross": {
+          "event_lead": null,
+          "false_events": 0,
+          "false_windows": []
+        }
+      }
+    },
+    {
+      "scenario": "hot_normal",
+      "seed": 81006122,
+      "input_sha256": "8b91cccff8ad18d3cf29eaec76526f064d7da43c998ff7fece13f2738f963bdb",
+      "profile": {
+        "ambient_temp_c": 41.0,
+        "charge_current_a": 3.2,
+        "initial_soc_pct": 35.0,
+        "noise_scale": 1.0,
+        "onset_window": 14,
+        "fault_scale": 1.0,
+        "duration_windows": null,
+        "window_count": 48
+      },
+      "event_seq": null,
+      "first_rule_red_window": null,
+      "total_windows": 48,
+      "eligible_windows": 20,
+      "scorable_windows": 18,
+      "valid_cc_seconds": 600,
+      "rejections": {
+        "non_charging_window": 2
+      },
+      "all_outside_or_rejected": {
+        "outside_cc": 28,
+        "non_charging_window": 2
+      },
+      "expected_rejections": 0,
+      "incorrectly_scored": [],
+      "scored_after_red": 0,
+      "models": {
+        "p1-logit-v2": {
+          "event_lead": null,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-ols-v1": {
+          "event_lead": null,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-gradient-v1": {
+          "event_lead": null,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-logit-v3-cross": {
+          "event_lead": null,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-ols-v2-cross": {
+          "event_lead": null,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-gradient-v2-cross": {
+          "event_lead": null,
+          "false_events": 0,
+          "false_windows": []
+        }
+      }
+    },
+    {
+      "scenario": "hot_normal",
+      "seed": 81006123,
+      "input_sha256": "45b873082792122080486b7014f596f13e53dc7ccbcfbaace259def04fb3f6bf",
+      "profile": {
+        "ambient_temp_c": 41.0,
+        "charge_current_a": 3.2,
+        "initial_soc_pct": 35.0,
+        "noise_scale": 1.0,
+        "onset_window": 14,
+        "fault_scale": 1.0,
+        "duration_windows": null,
+        "window_count": 48
+      },
+      "event_seq": null,
+      "first_rule_red_window": null,
+      "total_windows": 48,
+      "eligible_windows": 20,
+      "scorable_windows": 18,
+      "valid_cc_seconds": 600,
+      "rejections": {
+        "non_charging_window": 2
+      },
+      "all_outside_or_rejected": {
+        "outside_cc": 28,
+        "non_charging_window": 2
+      },
+      "expected_rejections": 0,
+      "incorrectly_scored": [],
+      "scored_after_red": 0,
+      "models": {
+        "p1-logit-v2": {
+          "event_lead": null,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-ols-v1": {
+          "event_lead": null,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-gradient-v1": {
+          "event_lead": null,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-logit-v3-cross": {
+          "event_lead": null,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-ols-v2-cross": {
+          "event_lead": null,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-gradient-v2-cross": {
+          "event_lead": null,
+          "false_events": 0,
+          "false_windows": []
+        }
+      }
+    },
+    {
+      "scenario": "hot_normal",
+      "seed": 81006124,
+      "input_sha256": "297801988d21542dc78215b89f850da1dad81a996b5af38609020212c69faa7c",
+      "profile": {
+        "ambient_temp_c": 41.0,
+        "charge_current_a": 3.2,
+        "initial_soc_pct": 35.0,
+        "noise_scale": 1.0,
+        "onset_window": 14,
+        "fault_scale": 1.0,
+        "duration_windows": null,
+        "window_count": 48
+      },
+      "event_seq": null,
+      "first_rule_red_window": null,
+      "total_windows": 48,
+      "eligible_windows": 20,
+      "scorable_windows": 18,
+      "valid_cc_seconds": 600,
+      "rejections": {
+        "non_charging_window": 2
+      },
+      "all_outside_or_rejected": {
+        "outside_cc": 28,
+        "non_charging_window": 2
+      },
+      "expected_rejections": 0,
+      "incorrectly_scored": [],
+      "scored_after_red": 0,
+      "models": {
+        "p1-logit-v2": {
+          "event_lead": null,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-ols-v1": {
+          "event_lead": null,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-gradient-v1": {
+          "event_lead": null,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-logit-v3-cross": {
+          "event_lead": null,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-ols-v2-cross": {
+          "event_lead": null,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-gradient-v2-cross": {
+          "event_lead": null,
+          "false_events": 0,
+          "false_windows": []
+        }
+      }
+    },
+    {
+      "scenario": "reference",
+      "seed": 81006125,
+      "input_sha256": "4f6936a87244079acb5b929ed3ff5e59947d0ec13477a960c27c73a7cb110a96",
+      "profile": {
+        "ambient_temp_c": 24.0,
+        "charge_current_a": 3.2,
+        "initial_soc_pct": 35.0,
+        "noise_scale": 1.0,
+        "onset_window": 14,
+        "fault_scale": 1.0,
+        "duration_windows": null,
+        "window_count": 48
+      },
+      "event_seq": 555,
+      "first_rule_red_window": 16,
+      "total_windows": 48,
+      "eligible_windows": 8,
+      "scorable_windows": 6,
+      "valid_cc_seconds": 240,
+      "rejections": {
+        "non_charging_window": 2
+      },
+      "all_outside_or_rejected": {
+        "outside_cc": 8,
+        "non_charging_window": 2,
+        "post_red": 32
+      },
+      "expected_rejections": 0,
+      "incorrectly_scored": [],
+      "scored_after_red": 0,
+      "models": {
+        "p1-logit-v2": {
+          "event_lead": 105,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-ols-v1": {
+          "event_lead": 105,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-gradient-v1": {
+          "event_lead": 105,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-logit-v3-cross": {
+          "event_lead": 105,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-ols-v2-cross": {
+          "event_lead": 105,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-gradient-v2-cross": {
+          "event_lead": 105,
+          "false_events": 0,
+          "false_windows": []
+        }
+      }
+    },
+    {
+      "scenario": "reference",
+      "seed": 81006126,
+      "input_sha256": "9e0427a4abd97248efbc10229aa3f412024117d5d135dc38527197b67f10520e",
+      "profile": {
+        "ambient_temp_c": 24.0,
+        "charge_current_a": 3.2,
+        "initial_soc_pct": 35.0,
+        "noise_scale": 1.0,
+        "onset_window": 14,
+        "fault_scale": 1.0,
+        "duration_windows": null,
+        "window_count": 48
+      },
+      "event_seq": 555,
+      "first_rule_red_window": 16,
+      "total_windows": 48,
+      "eligible_windows": 8,
+      "scorable_windows": 6,
+      "valid_cc_seconds": 240,
+      "rejections": {
+        "non_charging_window": 2
+      },
+      "all_outside_or_rejected": {
+        "outside_cc": 8,
+        "non_charging_window": 2,
+        "post_red": 32
+      },
+      "expected_rejections": 0,
+      "incorrectly_scored": [],
+      "scored_after_red": 0,
+      "models": {
+        "p1-logit-v2": {
+          "event_lead": 105,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-ols-v1": {
+          "event_lead": 105,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-gradient-v1": {
+          "event_lead": 105,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-logit-v3-cross": {
+          "event_lead": 105,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-ols-v2-cross": {
+          "event_lead": 105,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-gradient-v2-cross": {
+          "event_lead": 105,
+          "false_events": 0,
+          "false_windows": []
+        }
+      }
+    },
+    {
+      "scenario": "reference",
+      "seed": 81006127,
+      "input_sha256": "279ce87494ea465baa1ba74b7c633f7db1d9c7e6c5961cc61d18f8d21edc91de",
+      "profile": {
+        "ambient_temp_c": 24.0,
+        "charge_current_a": 3.2,
+        "initial_soc_pct": 35.0,
+        "noise_scale": 1.0,
+        "onset_window": 14,
+        "fault_scale": 1.0,
+        "duration_windows": null,
+        "window_count": 48
+      },
+      "event_seq": 555,
+      "first_rule_red_window": 16,
+      "total_windows": 48,
+      "eligible_windows": 8,
+      "scorable_windows": 6,
+      "valid_cc_seconds": 240,
+      "rejections": {
+        "non_charging_window": 2
+      },
+      "all_outside_or_rejected": {
+        "outside_cc": 8,
+        "non_charging_window": 2,
+        "post_red": 32
+      },
+      "expected_rejections": 0,
+      "incorrectly_scored": [],
+      "scored_after_red": 0,
+      "models": {
+        "p1-logit-v2": {
+          "event_lead": 105,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-ols-v1": {
+          "event_lead": 105,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-gradient-v1": {
+          "event_lead": 105,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-logit-v3-cross": {
+          "event_lead": 105,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-ols-v2-cross": {
+          "event_lead": 105,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-gradient-v2-cross": {
+          "event_lead": 105,
+          "false_events": 0,
+          "false_windows": []
+        }
+      }
+    },
+    {
+      "scenario": "reference",
+      "seed": 81006128,
+      "input_sha256": "b2aef4af8710b9c807db4d48387740a5692f88428664995e76ac0dd90099c992",
+      "profile": {
+        "ambient_temp_c": 24.0,
+        "charge_current_a": 3.2,
+        "initial_soc_pct": 35.0,
+        "noise_scale": 1.0,
+        "onset_window": 14,
+        "fault_scale": 1.0,
+        "duration_windows": null,
+        "window_count": 48
+      },
+      "event_seq": 555,
+      "first_rule_red_window": 16,
+      "total_windows": 48,
+      "eligible_windows": 8,
+      "scorable_windows": 6,
+      "valid_cc_seconds": 240,
+      "rejections": {
+        "non_charging_window": 2
+      },
+      "all_outside_or_rejected": {
+        "outside_cc": 8,
+        "non_charging_window": 2,
+        "post_red": 32
+      },
+      "expected_rejections": 0,
+      "incorrectly_scored": [],
+      "scored_after_red": 0,
+      "models": {
+        "p1-logit-v2": {
+          "event_lead": 105,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-ols-v1": {
+          "event_lead": 105,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-gradient-v1": {
+          "event_lead": 105,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-logit-v3-cross": {
+          "event_lead": 105,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-ols-v2-cross": {
+          "event_lead": 105,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-gradient-v2-cross": {
+          "event_lead": 105,
+          "false_events": 0,
+          "false_windows": []
+        }
+      }
+    },
+    {
+      "scenario": "reference",
+      "seed": 81006129,
+      "input_sha256": "9fe99443fb5982a75e9a64e617f13fc39d59e0da574c0f7793aaf5648bb15171",
+      "profile": {
+        "ambient_temp_c": 24.0,
+        "charge_current_a": 3.2,
+        "initial_soc_pct": 35.0,
+        "noise_scale": 1.0,
+        "onset_window": 14,
+        "fault_scale": 1.0,
+        "duration_windows": null,
+        "window_count": 48
+      },
+      "event_seq": 555,
+      "first_rule_red_window": 16,
+      "total_windows": 48,
+      "eligible_windows": 8,
+      "scorable_windows": 6,
+      "valid_cc_seconds": 240,
+      "rejections": {
+        "non_charging_window": 2
+      },
+      "all_outside_or_rejected": {
+        "outside_cc": 8,
+        "non_charging_window": 2,
+        "post_red": 32
+      },
+      "expected_rejections": 0,
+      "incorrectly_scored": [],
+      "scored_after_red": 0,
+      "models": {
+        "p1-logit-v2": {
+          "event_lead": 105,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-ols-v1": {
+          "event_lead": 105,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-gradient-v1": {
+          "event_lead": 105,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-logit-v3-cross": {
+          "event_lead": 105,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-ols-v2-cross": {
+          "event_lead": 105,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-gradient-v2-cross": {
+          "event_lead": 105,
+          "false_events": 0,
+          "false_windows": []
+        }
+      }
+    },
+    {
+      "scenario": "reference",
+      "seed": 81006130,
+      "input_sha256": "289596efc347657c34b30066ee667677c4bc965e9ef35c30c2a2b74db157568f",
+      "profile": {
+        "ambient_temp_c": 24.0,
+        "charge_current_a": 3.2,
+        "initial_soc_pct": 35.0,
+        "noise_scale": 1.0,
+        "onset_window": 14,
+        "fault_scale": 1.0,
+        "duration_windows": null,
+        "window_count": 48
+      },
+      "event_seq": 555,
+      "first_rule_red_window": 16,
+      "total_windows": 48,
+      "eligible_windows": 8,
+      "scorable_windows": 6,
+      "valid_cc_seconds": 240,
+      "rejections": {
+        "non_charging_window": 2
+      },
+      "all_outside_or_rejected": {
+        "outside_cc": 8,
+        "non_charging_window": 2,
+        "post_red": 32
+      },
+      "expected_rejections": 0,
+      "incorrectly_scored": [],
+      "scored_after_red": 0,
+      "models": {
+        "p1-logit-v2": {
+          "event_lead": 105,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-ols-v1": {
+          "event_lead": 105,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-gradient-v1": {
+          "event_lead": 105,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-logit-v3-cross": {
+          "event_lead": 105,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-ols-v2-cross": {
+          "event_lead": 105,
+          "false_events": 0,
+          "false_windows": []
+        },
+        "p1-gradient-v2-cross": {
+          "event_lead": 105,
+          "false_events": 0,
+          "false_windows": []
+        }
+      }
+    }
+  ]
+}

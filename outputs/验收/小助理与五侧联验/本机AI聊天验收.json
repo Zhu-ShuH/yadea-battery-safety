@@ -1,0 +1,51 @@
+{
+  "platform": "Windows 桌面 Chrome；实际回环模型；车主A01",
+  "checks": [
+    {
+      "case": "自由对话",
+      "question": "我给自己的车取了一个名字，叫小青。请用这个名字和它打声招呼。",
+      "history_messages": 0,
+      "has_attachment": false,
+      "mode": "local_model",
+      "reason": "generated",
+      "answer": "小青，你好！"
+    },
+    {
+      "case": "接着上一句话回答",
+      "question": "我刚刚给车取的名字是什么？只说名字就好。",
+      "history_messages": 2,
+      "has_attachment": false,
+      "mode": "local_model",
+      "reason": "generated",
+      "answer": "小青"
+    },
+    {
+      "case": "解释电池单位",
+      "question": "铭牌上 Ah 这个单位是什么意思？",
+      "history_messages": 4,
+      "has_attachment": false,
+      "mode": "local_model",
+      "reason": "generated",
+      "answer": "Ah 是电荷容量的单位，表示电池标称能存多少电荷。"
+    },
+    {
+      "case": "承接单位提问",
+      "question": "把刚才那个单位用更简单的一句话解释一下。",
+      "history_messages": 6,
+      "has_attachment": false,
+      "mode": "local_model",
+      "reason": "generated",
+      "answer": "Ah 是电池储存电量的计量单位，表示电池能存储多少电荷。"
+    },
+    {
+      "case": "发图后直接追问",
+      "question": "刚发的铭牌上写的额定电压和容量分别是多少？",
+      "history_messages": 8,
+      "has_attachment": true,
+      "mode": "local_rules",
+      "reason": "photo_record",
+      "answer": "这张图片待车主核对。额定电压 48V；额定容量 12.8Ah。"
+    }
+  ],
+  "client_errors": []
+}

@@ -1,0 +1,297 @@
+{
+  "purpose": "OCR development and manual annotation",
+  "images": [
+    {
+      "file": "battery-nokia-bl5c.jpg",
+      "category": "battery",
+      "object_group": "nokia-kaga-2020",
+      "split": "development",
+      "title": "Nokia BL-5C battery.jpg",
+      "author": "Kaga tau",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+      "source": "https://commons.wikimedia.org/wiki/File:Nokia_BL-5C_battery.jpg",
+      "original_url": "https://upload.wikimedia.org/wikipedia/commons/7/76/Nokia_BL-5C_battery.jpg",
+      "original_sha1": "404ba8865ce770996832e9161472725aa6d684de",
+      "sha256": "3e2346b2ba58fb6938638492ffcb7a1f915fe5ab6a4cb1ceb62d74aeec5f840b",
+      "modification": "EXIF orientation normalized, metadata removed, JPEG resized to at most 2300 px. Original image license applies.",
+      "scope": "adjacent",
+      "annotation_method": "visual inspection of delivered pixels",
+      "annotation_note": "消费电子电池型号字样，仅作低对比度文字参照。",
+      "fields": [
+        {
+          "key": "model",
+          "value": "BL-5C",
+          "unit": "",
+          "box_px": [
+            680,
+            327,
+            769,
+            358
+          ]
+        }
+      ],
+      "size_px": [
+        1280,
+        640
+      ]
+    },
+    {
+      "file": "battery-bosch.jpg",
+      "category": "battery",
+      "object_group": "bosch-400",
+      "split": "development",
+      "title": "Bosch Pedelec Battery.JPG",
+      "author": "Stefan Bellini",
+      "license": "CC0",
+      "license_url": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "source": "https://commons.wikimedia.org/wiki/File:Bosch_Pedelec_Battery.JPG",
+      "original_url": "https://upload.wikimedia.org/wikipedia/commons/1/14/Bosch_Pedelec_Battery.JPG",
+      "original_sha1": "d1fd91b4bc9b51e40167102ea0ef9a0831064e41",
+      "sha256": "7fe02a4b4bc7497b0151df54b2050079bad45d1fa5c4607a26ca80d7aa9e6ef7",
+      "modification": "EXIF orientation normalized, metadata removed, JPEG resized to at most 2300 px. Original image license applies.",
+      "scope": "target",
+      "annotation_method": "visual inspection of delivered pixels",
+      "annotation_note": "外壳印有 POWERPACK 400。额定电压、容量未出现在本图，不以网页说明补标。",
+      "fields": [
+        {
+          "key": "model",
+          "value": "POWERPACK 400",
+          "unit": "",
+          "box_px": [
+            604,
+            1395,
+            822,
+            1470
+          ]
+        }
+      ],
+      "size_px": [
+        1280,
+        1911
+      ]
+    },
+    {
+      "file": "battery-gepida-back.jpg",
+      "category": "battery",
+      "object_group": "gepida-set",
+      "split": "development",
+      "title": "Pedelec-Akku-Li-Ion-Gepida Rueckseite.JPG",
+      "author": "J. Hammerschmidt",
+      "license": "CC BY-SA 3.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/3.0",
+      "source": "https://commons.wikimedia.org/wiki/File:Pedelec-Akku-Li-Ion-Gepida_Rueckseite.JPG",
+      "original_url": "https://upload.wikimedia.org/wikipedia/commons/e/e7/Pedelec-Akku-Li-Ion-Gepida_Rueckseite.JPG",
+      "original_sha1": "f70a7bd39bdb1700e9582419f1c0cad6b38415d9",
+      "sha256": "a75b57ca905def6c3ef21b339d4475a540b05d0536e9fd9e6e6b8f334e9df497",
+      "modification": "EXIF orientation normalized, metadata removed, JPEG resized to at most 2300 px. Original image license applies.",
+      "scope": "target",
+      "annotation_method": "visual inspection of delivered pixels",
+      "annotation_note": "侧面是安全说明，电压、容量等参数未在可见文字中标示。",
+      "fields": [],
+      "size_px": [
+        1725,
+        2300
+      ]
+    },
+    {
+      "file": "battery-gepida-front.jpg",
+      "category": "battery",
+      "object_group": "gepida-set",
+      "split": "development",
+      "title": "Pedelec-Akku-Li-Ion-Gepida vorn-rechts.JPG",
+      "author": "J. Hammerschmidt",
+      "license": "CC BY-SA 3.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/3.0",
+      "source": "https://commons.wikimedia.org/wiki/File:Pedelec-Akku-Li-Ion-Gepida_vorn-rechts.JPG",
+      "original_url": "https://upload.wikimedia.org/wikipedia/commons/6/65/Pedelec-Akku-Li-Ion-Gepida_vorn-rechts.JPG",
+      "original_sha1": "f7ac09cc8c529f93f297e8dd24c4dc5cbf78d506",
+      "sha256": "59c291d933e776cc0858703ec178a5a255a36245fdfabbc03549665d0a0bc91a",
+      "modification": "EXIF orientation normalized, metadata removed, JPEG resized to at most 2300 px. Original image license applies.",
+      "scope": "target",
+      "annotation_method": "visual inspection of delivered pixels",
+      "annotation_note": "外壳显示锂电标识和四格灯；灯格不标注百分比。",
+      "fields": [],
+      "size_px": [
+        1725,
+        2300
+      ]
+    },
+    {
+      "file": "charger-gepida-side.jpg",
+      "category": "charger",
+      "object_group": "gepida-set",
+      "split": "development",
+      "title": "Pedelec-Lader-Gepida Foto-quer.JPG",
+      "author": "J. Hammerschmidt",
+      "license": "CC BY-SA 3.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/3.0",
+      "source": "https://commons.wikimedia.org/wiki/File:Pedelec-Lader-Gepida_Foto-quer.JPG",
+      "original_url": "https://upload.wikimedia.org/wikipedia/commons/c/c5/Pedelec-Lader-Gepida_Foto-quer.JPG",
+      "original_sha1": "c35091418ea30f76b4aab376e4085e26d5a9eeb9",
+      "sha256": "c89947be0710377e25507c1390b38c252193766d53b371435c18438d83593ebf",
+      "modification": "EXIF orientation normalized, metadata removed, JPEG resized to at most 2300 px. Original image license applies.",
+      "scope": "target",
+      "annotation_method": "visual inspection of delivered pixels",
+      "annotation_note": "可见充电器指示灯和安全说明，缺少明确输入/输出额定值。",
+      "fields": [],
+      "size_px": [
+        2300,
+        1725
+      ]
+    },
+    {
+      "file": "charger-gepida-upright.jpg",
+      "category": "charger",
+      "object_group": "gepida-set",
+      "split": "development",
+      "title": "Pedelec-Lader-Gepida Foto-hochkant.JPG",
+      "author": "J. Hammerschmidt",
+      "license": "CC BY-SA 3.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/3.0",
+      "source": "https://commons.wikimedia.org/wiki/File:Pedelec-Lader-Gepida_Foto-hochkant.JPG",
+      "original_url": "https://upload.wikimedia.org/wikipedia/commons/9/99/Pedelec-Lader-Gepida_Foto-hochkant.JPG",
+      "original_sha1": "444df50e98bc05000390dca6fa74291da3f9c61d",
+      "sha256": "f2239f24cbbc33a23b2f88a5f296a67e34d35904d56d8bb75c541e3fe63ea848",
+      "modification": "EXIF orientation normalized, metadata removed, JPEG resized to at most 2300 px. Original image license applies.",
+      "scope": "target",
+      "annotation_method": "visual inspection of delivered pixels",
+      "annotation_note": "同一充电器的另一视角，参数不可核实。",
+      "fields": [],
+      "size_px": [
+        1280,
+        1707
+      ]
+    },
+    {
+      "file": "charger-gepida-pair.jpg",
+      "category": "charger",
+      "object_group": "gepida-set",
+      "split": "development",
+      "title": "Pedelec-Lader-Gepida Akku-Li-Ion Foto-quer.JPG",
+      "author": "J. Hammerschmidt",
+      "license": "CC BY-SA 3.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/3.0",
+      "source": "https://commons.wikimedia.org/wiki/File:Pedelec-Lader-Gepida_Akku-Li-Ion_Foto-quer.JPG",
+      "original_url": "https://upload.wikimedia.org/wikipedia/commons/0/03/Pedelec-Lader-Gepida_Akku-Li-Ion_Foto-quer.JPG",
+      "original_sha1": "534c56723344a95309c1156a66218e954b15e88c",
+      "sha256": "cc09e5d05dbf94a813b80ca45d1d5f2fe11456f5fd3a153a6f8c056c6ac134b7",
+      "modification": "EXIF orientation normalized, metadata removed, JPEG resized to at most 2300 px. Original image license applies.",
+      "scope": "target",
+      "annotation_method": "visual inspection of delivered pixels",
+      "annotation_note": "同组充电器和插入的电池，作为外观参照。",
+      "fields": [],
+      "size_px": [
+        1280,
+        960
+      ]
+    },
+    {
+      "file": "screen-youbike.jpg",
+      "category": "display",
+      "object_group": "youbike-chiayi",
+      "split": "development",
+      "title": "YouBike 2.0E display.jpg",
+      "author": "嘉義市政府",
+      "license": "嘉義市政府政府網站資料開放宣告（署名）",
+      "license_url": "https://commons.wikimedia.org/wiki/File:YouBike_2.0E_display.jpg#Summary",
+      "source": "https://commons.wikimedia.org/wiki/File:YouBike_2.0E_display.jpg",
+      "original_url": "https://upload.wikimedia.org/wikipedia/commons/e/ed/YouBike_2.0E_display.jpg",
+      "original_sha1": "a649eb3083fe4e1d9084190ae57c146c4ba2d124",
+      "sha256": "e0c4656b7d1e35187e419499977731d9e265cc713d04a59b3a5d076842f5198c",
+      "modification": "EXIF orientation normalized, metadata removed, JPEG resized to at most 2300 px. Original image license applies.",
+      "scope": "target",
+      "annotation_method": "visual inspection of delivered pixels",
+      "annotation_note": "电量图标旁为 095%，下方为 00 Km/h。百分比需用户核对。",
+      "fields": [
+        {
+          "key": "display_percent",
+          "value": "95",
+          "unit": "%",
+          "printed": "095%",
+          "box_px": [
+            581,
+            480,
+            666,
+            510
+          ]
+        }
+      ],
+      "size_px": [
+        1280,
+        853
+      ],
+      "attribution_source": "https://www.chiayi.gov.tw/News_Content.aspx?n=454&sms=9149&s=630766"
+    },
+    {
+      "file": "screen-energybus.jpg",
+      "category": "display",
+      "object_group": "energybus-station",
+      "split": "development",
+      "title": "Energybus-e-bike-public-charger-socket.jpg",
+      "author": "Paul Sladen",
+      "license": "CC0",
+      "license_url": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "source": "https://commons.wikimedia.org/wiki/File:Energybus-e-bike-public-charger-socket.jpg",
+      "original_url": "https://upload.wikimedia.org/wikipedia/commons/b/be/Energybus-e-bike-public-charger-socket.jpg",
+      "original_sha1": "f578cd16526eece5bf98d543fc92f5fdf958d143",
+      "sha256": "80d6c959a39f50e3accb0f94cba2bf18d88cd366e95891cbbac8e5d8a5b322ec",
+      "modification": "EXIF orientation normalized, metadata removed, JPEG resized to at most 2300 px. Original image license applies.",
+      "scope": "adjacent",
+      "annotation_method": "visual inspection of delivered pixels",
+      "annotation_note": "显示准备就绪和连接提示，未显示电量百分比。",
+      "fields": [],
+      "size_px": [
+        1280,
+        853
+      ]
+    },
+    {
+      "file": "screen-ebike-closeup.jpg",
+      "category": "display",
+      "object_group": "flickr-51953",
+      "split": "development",
+      "title": "Electric bike display closeup. (51953076608).jpg",
+      "author": "Nenad Stojkovic",
+      "license": "CC BY 2.0",
+      "license_url": "https://creativecommons.org/licenses/by/2.0",
+      "source": "https://commons.wikimedia.org/wiki/File:Electric_bike_display_closeup._(51953076608).jpg",
+      "original_url": "https://upload.wikimedia.org/wikipedia/commons/f/fb/Electric_bike_display_closeup._%2851953076608%29.jpg",
+      "original_sha1": "089caba5f5af8aef39601ebd1b1d385f7f4c85a0",
+      "sha256": "8c014e511a9db55946869a6378a974c5df68ff2a3b832001501a059cdecf88f7",
+      "modification": "EXIF orientation normalized, metadata removed, JPEG resized to at most 2300 px. Original image license applies.",
+      "scope": "target",
+      "annotation_method": "visual inspection of delivered pixels",
+      "annotation_note": "仪表屏无可核实的数值，可用于拒识检查。",
+      "fields": [],
+      "size_px": [
+        1280,
+        854
+      ]
+    },
+    {
+      "file": "battery-ebike-closeup.jpg",
+      "category": "battery",
+      "object_group": "flickr-51953",
+      "split": "development",
+      "title": "Electric bike battery closeup. (51953605730).jpg",
+      "author": "Nenad Stojkovic",
+      "license": "CC BY 2.0",
+      "license_url": "https://creativecommons.org/licenses/by/2.0",
+      "source": "https://commons.wikimedia.org/wiki/File:Electric_bike_battery_closeup._(51953605730).jpg",
+      "original_url": "https://upload.wikimedia.org/wikipedia/commons/0/03/Electric_bike_battery_closeup._%2851953605730%29.jpg",
+      "original_sha1": "51bad3d332998b9dbf24c6d6ed6014e5e9cce667",
+      "sha256": "999c828d41a1150be7c492c1aaa253c1f806247953770fd0fdb75e05b3af555e",
+      "modification": "EXIF orientation normalized, metadata removed, JPEG resized to at most 2300 px. Original image license applies.",
+      "scope": "target",
+      "annotation_method": "visual inspection of delivered pixels",
+      "annotation_note": "电池装在整车车架上，未展示参数标签。",
+      "fields": [],
+      "size_px": [
+        1280,
+        1917
+      ]
+    }
+  ],
+  "usage": "开发及拒识参照。同一 object_group 的视角和衍生图不可跨训练与验收集。"
+}

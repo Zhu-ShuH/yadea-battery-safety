@@ -1,0 +1,32 @@
+{
+  "source": "Chrome computer simulation",
+  "battery": "A01",
+  "feedback_id": "FB-C8922BEA2E",
+  "fields": [
+    {
+      "key": "model",
+      "value": "MX-300"
+    },
+    {
+      "key": "rated_voltage",
+      "value": "48"
+    },
+    {
+      "key": "capacity",
+      "value": "12.8"
+    }
+  ],
+  "checks": [
+    "账号登录",
+    "寿命及90%区间",
+    "危险自述优先",
+    "未知问题",
+    "仅发图识别",
+    "原图框定位",
+    "字段修正",
+    "确认后提交紧急反馈",
+    "首次回复前追加",
+    "390宽充电器识别"
+  ],
+  "client_errors": []
+}

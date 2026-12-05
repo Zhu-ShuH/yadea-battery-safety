@@ -1,0 +1,104 @@
+{
+  "replay_id": "RP-5A350CDFC6",
+  "seed": 20261204,
+  "battery_id": "A01",
+  "event_id": "EV-02C1270068",
+  "ticket_id": "WO-CF95C8DD8E",
+  "first_review": {
+    "revision": 1,
+    "trigger_window": 4,
+    "site": "north",
+    "outcome": "not_found",
+    "evidence": "第5窗黄警模拟复查",
+    "measure": "跟踪后续充电窗",
+    "public_summary": "初次核查完成，请留意后续提醒。",
+    "ts": "2026-12-05T12:39:05+00:00"
+  },
+  "red_review": {
+    "revision": 2,
+    "trigger_window": 5,
+    "site": "north",
+    "outcome": "confirmed",
+    "evidence": "第6窗红警完成模拟双信号复核",
+    "measure": "复核最近数据并登记",
+    "public_summary": "已按升级后提醒完成网点复核。",
+    "ts": "2026-12-05T12:39:05+00:00"
+  },
+  "stale_close_status": 409,
+  "owner_public_ticket": {
+    "id": "WO-CF95C8DD8E",
+    "event_id": "EV-02C1270068",
+    "feedback_id": null,
+    "battery_id": "A01",
+    "replay_id": "RP-5A350CDFC6",
+    "status": "closed",
+    "source": "owner",
+    "risk_revision": 2,
+    "reviewed_revision": 2,
+    "review_required": false,
+    "site_label": "城北服务站（模拟）",
+    "public_outcome": "已确认存在异常，请按处理说明配合停充或进店检修",
+    "public_summary": "已按升级后提醒完成网点复核。",
+    "updated_at": "2026-12-05T12:39:05+00:00",
+    "history": [
+      {
+        "status": "pending",
+        "ts": "2026-12-05T12:39:05+00:00"
+      },
+      {
+        "status": "assigned",
+        "ts": "2026-12-05T12:39:05+00:00"
+      },
+      {
+        "status": "reviewed",
+        "ts": "2026-12-05T12:39:05+00:00"
+      },
+      {
+        "status": "assigned",
+        "ts": "2026-12-05T12:39:05+00:00"
+      },
+      {
+        "status": "reviewed",
+        "ts": "2026-12-05T12:39:05+00:00"
+      },
+      {
+        "status": "closed",
+        "ts": "2026-12-05T12:39:05+00:00"
+      }
+    ]
+  },
+  "investigation_id": "QI-EDCA36B34C",
+  "groups": [
+    {
+      "batch": "A",
+      "observed": 20,
+      "affected": 5,
+      "confirmed": 1
+    },
+    {
+      "batch": "B",
+      "observed": 20,
+      "affected": 1,
+      "confirmed": 0
+    }
+  ],
+  "quality_reference": {
+    "battery_id": "A01",
+    "event_id": "EV-02C1270068",
+    "outcome": "confirmed",
+    "status": "closed",
+    "ticket_id": "WO-CF95C8DD8E",
+    "trigger_window": 5
+  },
+  "improvement_id": "CI-0EC3BEAE46",
+  "experiment_id": "EX-764CB92CE4",
+  "gate": "not_met",
+  "decision": {
+    "at": "2026-12-05T12:39:07+00:00",
+    "choice": "collect_more",
+    "reason": "配对提前量不足60秒，保留异常输入案例",
+    "request_id": "1bd33d73-561f-4304-87f8-32bac5b7c2ef",
+    "reviewer": "engineering"
+  },
+  "scope": "隔离数据库的模拟回放，工单经三个独立账号办理，质量和研发使用真实 Chrome 表单。"
+}

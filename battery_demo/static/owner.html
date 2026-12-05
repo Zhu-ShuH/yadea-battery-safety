@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#112f2a">
+  <meta name="theme-color" content="#f1f5f9">
   <meta name="referrer" content="no-referrer">
   <title>雅迪 · 电池安全提醒</title>
   <script src="/static/theme.js"></script>
@@ -14,25 +14,46 @@
   <link rel="stylesheet" href="/static/owner-reference.css">
   <script defer src="/static/ui.js"></script>
   <script defer src="/static/mobility.js"></script>
+  <link rel="stylesheet" href="/static/owner-assistant.css">
+  <script defer src="/static/owner-assistant.js"></script>
   <script defer src="/static/owner.js"></script>
 </head>
 <body class="owner-page">
-  <div class="owner-app">
+  <section id="owner-entry" aria-labelledby="owner-entry-title" style="max-width:34rem;margin:3rem auto;padding:0 1rem;font:1rem/1.6 system-ui,sans-serif">
+    <h1 id="owner-entry-title">电安卫士 · 车主服务</h1>
+    <p id="owner-entry-note">查看车辆和上传图片，请打开服务启动窗口中「车主服务」后面的网址。</p>
+    <p><a id="owner-entry-link" href="http://127.0.0.1:8787/owner">打开默认车主入口（8787）</a></p>
+    <noscript>登录和图片识别需要浏览器启用 JavaScript。</noscript>
+  </section>
+  <script>
+    if (location.protocol === "http:" || location.protocol === "https:") {
+      if (location.pathname === "/static/owner.html") {
+        location.replace("/owner" + location.search + location.hash);
+      } else if (location.pathname.replace(/\/$/, "") === "/owner") {
+        const link = document.getElementById("owner-entry-link");
+        link.href = location.href;
+        link.textContent = "重新加载车主服务";
+        document.getElementById("owner-entry-note").textContent = "正在加载界面。如长时间停留在此处，请重新加载。";
+      }
+    }
+  </script>
+  <div class="owner-app" hidden>
   <a class="skip-link" href="#owner-main">跳转到主内容</a>
   <header class="owner-mast">
     <div class="owner-wrap mast-row">
-      <a class="mast-brand" href="/platform" aria-label="返回电安卫士平台首页"><span class="brand-mark" aria-hidden="true"><span></span></span>
+      <a class="mast-brand" href="/platform" aria-label="返回电安卫士平台首页"><span class="brand-badge" aria-hidden="true"><span></span></span>
         <span><strong>雅迪 · 电池安全提醒</strong><small>车主服务 · 本地仿真</small></span>
       </a>
+      <button type="button" id="owner-password" class="mast-action" hidden>改密</button>
       <button type="button" id="sign-out" class="mast-action" hidden>退出登录</button>
-        <button class="theme-switch" type="button" data-theme-switch><svg data-icon="system" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z"/></svg><svg data-icon="light" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2.4M12 19.6V22M4.2 4.2l1.7 1.7M18.1 18.1l1.7 1.7M2 12h2.4M19.6 12H22M4.2 19.8l1.7-1.7M18.1 5.9l1.7-1.7"/></svg><svg data-icon="dark" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.8A8.8 8.8 0 0 1 9.2 3.5a8.8 8.8 0 1 0 11.3 11.3Z"/></svg></button>
+      <button class="theme-switch" type="button" data-theme-switch><svg width="18" height="18" data-icon="system" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z"/></svg><svg width="18" height="18" data-icon="light" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2.4M12 19.6V22M4.2 4.2l1.7 1.7M18.1 18.1l1.7 1.7M2 12h2.4M19.6 12H22M4.2 19.8l1.7-1.7M18.1 5.9l1.7-1.7"/></svg><svg width="18" height="18" data-icon="dark" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.8A8.8 8.8 0 0 1 9.2 3.5a8.8 8.8 0 1 0 11.3 11.3Z"/></svg></button>
     </div>
   </header>
   <main class="owner-wrap" id="owner-main" tabindex="-1">
     <noscript><p class="notice">请启用浏览器的 JavaScript，以查看电池和工单。</p></noscript>
     <section id="access" aria-labelledby="access-title">
       <div class="login-head">
-        <svg class="login-symbol" viewBox="0 0 88 72" fill="none" aria-hidden="true" focusable="false">
+        <svg class="login-symbol" width="65" height="53" viewBox="0 0 88 72" fill="none" aria-hidden="true" focusable="false">
           <g transform="rotate(-12 44 36)" stroke="currentColor" stroke-width="3" stroke-linejoin="round">
             <rect x="7" y="13" width="65" height="44" rx="9"/>
             <path d="M73 26h5a3 3 0 0 1 3 3v13a3 3 0 0 1-3 3h-5"/>
@@ -67,27 +88,99 @@
           <h2 id="packs-title">已绑定电池</h2>
           <div class="pack-list" id="pack-list"></div>
         </section>
-        <section class="owner-section" aria-labelledby="tickets-title">
+        <section id="mobility-section" class="owner-section" aria-labelledby="mobility-title" hidden>
+          <h2 id="mobility-title" class="sr-only">出行与健康分析</h2>
+          <div class="pack-list" id="mobility-list"></div>
+        </section>
+        <section class="owner-section" id="tickets-section" aria-labelledby="tickets-title">
           <div class="section-head">
             <h2 id="tickets-title">最近工单</h2>
             <button type="button" id="all-tickets" hidden>查看全部</button>
           </div>
           <div class="ticket-list" id="ticket-list"></div>
         </section>
+        <section id="feedback-section" class="owner-section" aria-labelledby="feedback-sec-title" hidden>
+          <h2 id="feedback-sec-title" class="sr-only">问题反馈与售后沟通</h2>
+          <div class="pack-list" id="feedback-host"></div>
+        </section>
       </div>
-      <button type="button" class="feedback-fab" id="feedback-fab" aria-label="提交问题反馈" hidden>!</button>
+      <button type="button" class="feedback-fab assistant-fab" id="feedback-fab" aria-label="打开电池小助理" title="打开电池小助理" hidden>
+        <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 11.5a8.5 8.5 0 0 1-12.4 7.5L4 20.5l1.3-4.2A8.5 8.5 0 1 1 21 11.5Z"/>
+          <path d="M8.5 11.5h.01M12 11.5h.01M15.5 11.5h.01"/>
+        </svg>
+        <span class="assistant-fab-dot" id="assistant-fab-dot" hidden></span>
+      </button>
+      <dialog class="feedback-dialog nickname-dialog" id="nickname-dialog" aria-labelledby="nickname-heading">
+        <form id="nickname-form">
+          <div class="dialog-head"><h2 id="nickname-heading">设置车辆昵称</h2><button type="button" id="nickname-cancel">取消</button></div>
+          <p id="nickname-vehicle" class="hint"></p>
+          <label>爱车昵称（最多 20 字，留空可恢复默认名称）<input type="text" id="nickname-input" name="nickname" maxlength="20" placeholder="例如：通勤小白车、外卖备用电" autocomplete="off"></label>
+          <div class="nickname-actions">
+            <button type="button" class="button button-secondary" id="nickname-clear">恢复默认</button>
+            <button type="submit" class="button button-primary" id="nickname-save">保存昵称</button>
+          </div>
+        </form>
+      </dialog>
       <dialog class="feedback-dialog" id="feedback-dialog" aria-labelledby="feedback-heading">
         <form id="feedback-form">
           <div class="dialog-head"><h2 id="feedback-heading">提交问题反馈</h2><button type="button" id="feedback-cancel">取消</button></div>
           <p id="feedback-vehicle"></p>
+          <p id="feedback-material" class="hint" hidden></p>
           <fieldset id="feedback-types"><legend>问题类型</legend></fieldset>
           <label>描述一下具体情况<textarea name="description" minlength="5" maxlength="1500" required></textarea></label>
+          <div class="field-hint-live" id="feedback-char-hint"></div>
           <fieldset id="feedback-urgency"><legend>紧急程度</legend></fieldset>
           <label>联系方式（选填）<input type="tel" name="contact" maxlength="100"></label>
           <p>将附带当前模拟车辆状态与判定依据，提交给本机平台售后调度。</p>
           <p role="status" id="feedback-result"></p>
           <button type="submit" class="sub">提交反馈</button>
         </form>
+      </dialog>
+      <dialog id="assistant-dialog" class="feedback-dialog assistant-dialog" aria-labelledby="assistant-title">
+        <div class="sheet-grabber" id="assistant-grabber" aria-hidden="true"><span></span></div>
+        <header class="dialog-head assistant-head">
+          <div class="assistant-head-info">
+            <h2 id="assistant-title">电池小助理</h2>
+            <small id="assistant-vehicle"></small>
+          </div>
+          <div class="assistant-head-actions">
+            <button type="button" class="button button-secondary assistant-head-btn" id="assistant-clear" title="开启新对话">新对话</button>
+            <button type="button" class="button button-secondary assistant-head-btn" id="assistant-close">关闭</button>
+          </div>
+        </header>
+        <div id="assistant-top" role="alert" hidden></div>
+        <div class="assistant-scroll" id="assistant-scroll">
+          <section id="assistant-welcome" class="assistant-welcome">
+            <p id="assistant-intro">你好，我是你的电池小助理。可以问我本车状态、充电安全、续航寿命、工单与网点，也可以直接发电池/充电器铭牌、仪表盘或异常外观照片。</p>
+            <div id="assistant-quick" class="assistant-quick" aria-label="快捷问题"></div>
+          </section>
+          <div id="assistant-answer" role="log" aria-label="与电池小助理的对话" aria-live="polite" aria-relevant="additions text"></div>
+        </div>
+        <footer class="assistant-footer">
+          <div id="assistant-staged" class="assistant-staged" hidden></div>
+          <details id="assistant-more" hidden><summary>演示样图（答辩模式）</summary>
+            <div id="assistant-samples" aria-label="试用仿真样图"><small>发送仿真样图</small>
+              <button type="button" data-sample="battery">电池铭牌</button><button type="button" data-sample="charger">充电器铭牌</button>
+              <button type="button" data-sample="display">仪表截图</button><button type="button" data-sample="battery-blur">中度模糊铭牌</button>
+              <button type="button" data-sample="display-blur">重度模糊仪表</button>
+            </div>
+          </details>
+          <form id="assistant-question" class="assistant-compose" novalidate>
+            <button type="button" id="assistant-add-photo" aria-label="选图或拍照" title="选图或拍照"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8.2" cy="8.3" r="1.3"/><path d="m4 17 4.5-4.5 3 3 4-5 5 6"/></svg></button>
+            <input type="file" id="assistant-file" accept="image/jpeg,image/png,image/webp,image/*" multiple hidden>
+            <button type="button" id="assistant-voice" aria-label="语音输入" title="语音输入" hidden><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M8 21h8"/></svg></button>
+            <input id="assistant-input" aria-label="给电池小助理发消息" maxlength="600" placeholder="问车况、算续航，或发照片…" autocomplete="off" enterkeyhint="send">
+            <button id="assistant-send" type="submit" class="button button-primary" disabled>发送</button>
+          </form>
+        </footer>
+      </dialog>
+      <dialog id="assistant-lightbox" class="feedback-dialog assistant-lightbox" aria-label="查看原图">
+        <div class="dialog-head">
+          <strong id="assistant-lightbox-title">查看原图</strong>
+          <button type="button" class="button button-secondary" id="assistant-lightbox-close">关闭</button>
+        </div>
+        <div id="assistant-lightbox-body" class="assistant-lightbox-body"></div>
       </dialog>
       <div id="detail" hidden>
         <button type="button" class="back-button" id="back">返回我的电池</button>
@@ -97,25 +190,34 @@
             <strong class="stage" id="detail-stage"></strong>
           </div>
           <p class="hint" id="detail-battery"></p>
+          <div id="detail-public" class="detail-public"></div>
           <h3>办理进度</h3>
           <ol class="timeline" id="timeline"></ol>
         </section>
       </div>
     </div>
+    <div class="toast-stack" id="toast" aria-live="polite"></div>
   </main>
   <nav class="owner-nav" id="owner-nav" aria-label="车主导航" hidden>
     <button type="button" id="nav-batteries" aria-current="page">
-      <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+      <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
         <rect x="2" y="6" width="17.5" height="12" rx="3"/><path d="M22 10v4m-10-6-3.6 4.7h4.4L10 16"/>
-      </svg>电池
+      </svg><span>车况</span>
+    </button>
+    <button type="button" id="nav-mobility">
+      <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="9"/><path d="m14.8 9.2-2.8 5.6-2.8-2.8 5.6-2.8Z"/>
+      </svg><span>出行</span>
     </button>
     <button type="button" id="nav-tickets">
-      <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M6 3h12a1 1 0 0 1 1 1v17l-3-1.8-4 1.8-4-1.8L5 21V4a1 1 0 0 1 1-1Z"/><path d="M9 8h6m-6 4h5"/>
-      </svg>工单
+      <span class="nav-icon-wrap">
+        <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M6 3h12a1 1 0 0 1 1 1v17l-3-1.8-4 1.8-4-1.8L5 21V4a1 1 0 0 1 1-1Z"/><path d="M9 8h6m-6 4h5"/>
+        </svg>
+        <span class="nav-badge-dot" id="nav-tickets-dot" hidden></span>
+      </span><span>服务</span>
     </button>
   </nav>
   </div>
-  <div class="toast-stack" id="toast" aria-live="polite"></div>
 </body>
 </html>

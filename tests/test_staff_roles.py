@@ -1,11 +1,13 @@
 """Verify the employee workspaces and the owner-to-service-station handoff."""
 
 import json
+import sqlite3
 
 import pytest
 from fastapi.testclient import TestClient
 
 from battery_demo.app import create_app
+from battery_demo.store import Store
 
 
 API = "/api/battery"
@@ -48,6 +50,104 @@ def post(client, path, account, data, status=200):
     response = client.post(path, headers=auth(account), json=data)
     assert response.status_code == status, response.text
     return response.json()
+
+
+@pytest.mark.parametrize("close_first", [False, True])
+def test_risk_upgrade_requires_current_review_and_retains_yellow_review(client, close_first):
+    run = get_json(client, API + "/state", "dispatch")["replay"]["id"]
+    step = API + f"/replays/{run}/control"
+    for _ in range(2):
+        post(client, step, "dispatch", {"action": "step"})
+    pack = get_json(client, OWNER + "/overview", "owner-a")["batteries"][0]
+    event = pack["event_id"]
+    case = post(client, API + f"/events/{event}/request", "analyst", {"note": "请对照第5窗"})
+    path = API + f"/tickets/{case['id']}/action"
+    post(client, path, "dispatch", {"action": "assign", "request_id": "assign", "site": "north"})
+    review = {"action": "review", "request_id": "yellow-opinion", "expected_revision": 1,
+              "outcome": "not_found", "evidence": "内部黄警意见", "measure": "复测充电", "public_summary": "首次核查结束"}
+    post(client, path, "north", review)
+    if close_first:
+        post(client, path, "north", {"action": "close", "expected_revision": 1, "request_id": "closed-first"})
+    post(client, step, "dispatch", {"action": "step"})
+    current = get_json(client, OWNER + f"/tickets/{case['id']}", "owner-a")
+    assert current["status"] == ("pending" if close_first else "assigned")
+    assert current["review_required"] and current["risk_revision"] == 2 and not current["public_summary"]
+    post(client, path, "dispatch", {"action": "close", "expected_revision": 1, "request_id": "stale"}, 409)
+    if close_first:
+        post(client, path, "dispatch", {"action": "assign", "request_id": "new-assignment", "site": "north"})
+    post(client, path, "north", {**review, "request_id": "stale-red-review"}, 409)
+    post(client, path, "north", {**review, "request_id": "red-review", "outcome": "confirmed", "expected_revision": 2})
+    post(client, path, "north", {"action": "close", "request_id": "stale"}, 409)
+    closed = post(client, path, "north", {"action": "close", "request_id": "close-red", "expected_revision": 2})
+    assert [(r["revision"], r["trigger_window"]) for r in closed["review_history"]] == [(1, 4), (2, 5)]
+    handoff = get_json(client, API + "/state", "analyst")["handoffs"]["tickets"][0]
+    assert handoff["id"] == case["id"] and handoff["outcome"] == "confirmed" and handoff["window_index"] == 4
+    assert "内部黄警意见" not in json.dumps(handoff, ensure_ascii=False)
+    assert "内部黄警意见" not in json.dumps(get_json(client, OWNER + f"/tickets/{case['id']}", "owner-a"), ensure_ascii=False)
+
+
+def test_urgent_feedback_merge_and_owner_retry_do_not_create_alert(client):
+    url = OWNER + "/batteries/B01/feedback"
+    before = get_json(client, API + "/quality", "quality")
+    body = {"category": "电池异常", "urgency": "涉及安全，请尽快处理", "description": "现场反馈" * 60 + "尾部重要信息",
+            "contact": "13800138000", "request_id": "report-one"}
+    f1 = post(client, url, "owner-b", body, 201)["id"]
+    f2 = post(client, url, "owner-b", {**body, "request_id": "report-two"}, 201)["id"]
+    case = post(client, API + f"/feedback/{f1}/escalate", "dispatch", {}, 201)
+    tid = case["id"]
+    second = API + f"/feedback/{f2}/escalate"
+    post(client, second, "dispatch", {"ticket_id": tid}, 201)
+    assert post(client, second, "dispatch", {"ticket_id": tid}, 201)["id"] == tid
+    path = API + "/tickets/" + tid + "/action"
+    post(client, path, "dispatch", {"action": "assign", "site": "north", "request_id": "dispatch"})
+    supplement = {"action": "followup", "body": "稍后发现新现象，请联系 13800138000", "request_id": "add-1"}
+    url2 = OWNER + f"/feedback/{f2}/action"
+    post(client, url2, "owner-b", supplement)
+    assert len(post(client, url2, "owner-b", supplement)["messages"]) == 1
+    post(client, url2, "owner-b", {**supplement, "body": "不同内容"}, 409)
+    post(client, path, "dispatch", {"action": "reassign", "site": "east", "request_id": "change"})
+    assert not get_json(client, API + "/tickets", "north", scope="all")["tickets"]
+    case = get_json(client, API + "/tickets", "east", scope="all")["tickets"][0]
+    assert case["rule_severity"] is case["event_id"] is None and case["owner_urgency"] == body["urgency"]
+    assert len(case["feedback_materials"]) == 2 and "尾部重要信息" in case["feedback_materials"][0]["description"]
+    assert len(case["feedback_materials"][1]["messages"]) == 1
+    assert "13800138000" not in json.dumps(case, ensure_ascii=False)
+    assert sum(h["action"] == "link_feedback" for h in case["history"]) == 2
+    post(client, path, "east", {"action": "review", "request_id": "review", "outcome": "confirmed",
+                                "evidence": "网点证据", "measure": "专业核查"})
+    post(client, path, "east", {"action": "close", "request_id": "done"})
+    fb = get_json(client, OWNER + "/overview", "owner-b")["batteries"][0]["feedback"]
+    assert {f["ticket_id"] for f in fb} == {tid} and {f["status"] for f in fb} == {"resolved"}
+    post(client, url, "owner-b", {**body, "related_ticket_id": tid, "request_id": "recur"}, 201)
+    post(client, OWNER + "/batteries/A01/feedback", "owner-a", {**body, "related_ticket_id": tid}, 404)
+    after = get_json(client, API + "/quality", "quality")
+    assert before["batches"] == after["batches"]
+
+
+def test_legacy_ticket_history_foreign_key_survives_migration(tmp_path):
+    path = tmp_path / "legacy.db"
+    initial = Store(path)
+    run = initial._latest()["id"]
+    initial.control(run, "step")
+    initial.control(run, "step")
+    event = initial.owner_overview(["A01"])["batteries"][0]["event_id"]
+    ticket = initial.owner_request(["A01"], event)["id"]
+    initial.close()
+    # Recreate the original strict-event ticket table with its populated history.
+    with sqlite3.connect(path) as db:
+        db.execute("PRAGMA legacy_alter_table=ON")
+        db.execute("ALTER TABLE tickets RENAME TO recent")
+        db.execute("""CREATE TABLE tickets(id TEXT PRIMARY KEY,event_id TEXT NOT NULL UNIQUE,status TEXT NOT NULL,
+                    site TEXT,outcome TEXT,evidence TEXT,measure TEXT,created_at TEXT NOT NULL)""")
+        db.execute("INSERT INTO tickets SELECT id,event_id,status,site,outcome,evidence,measure,created_at FROM recent")
+        db.execute("DROP TABLE recent")
+    migrated = Store(path)
+    try:
+        assert not migrated.db.execute("PRAGMA foreign_key_check").fetchall()
+        result = migrated.ticket_action(ticket, {"action": "assign", "request_id": "after-migration", "site": "north"})
+        assert result["risk_revision"] == 1 and [r["action"] for r in result["history"]] == ["create", "assign"]
+    finally:
+        migrated.close()
 
 
 def test_session_names_only_the_authenticated_workspace(client):

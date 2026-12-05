@@ -92,6 +92,13 @@ def test_theme_runtime_present():
         assert "/static/theme.js" in read(STATIC / name), f"{name} 未引入 theme.js"
 
 
+def test_owner_and_login_icons_have_dimensions_without_css():
+    for name in ("owner.html", "login.html"):
+        for tag in re.findall(r"<svg\b[^>]*>", read(STATIC / name)):
+            for size in ("width", "height"):
+                assert re.search(rf'\s{size}="[1-9]\d*"', tag), f"{name} 图标缺少 {size}: {tag}"
+
+
 # 允许内联样式的脚本：app.js 的 canvas 回退色、theme.js 的 theme-color。
 # 其余脚本不得写死颜色，必须引用 tokens.css 的语义令牌。
 JS_COLOR_ALLOWLIST = {"app.js", "theme.js"}

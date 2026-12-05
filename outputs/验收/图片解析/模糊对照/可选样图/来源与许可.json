@@ -1,0 +1,68 @@
+[
+  {
+    "file": "synthetic-battery-medium.png",
+    "level": "medium",
+    "source_id": "synthetic-battery",
+    "source": "本项目合成标准样例，索引 0",
+    "modification": "方向校正、RGB PNG。强度为 medium（见报告参数），未缩放。"
+  },
+  {
+    "file": "synthetic-dashboard-heavy.png",
+    "level": "heavy",
+    "source_id": "synthetic-dashboard",
+    "source": "本项目合成标准样例，索引 0",
+    "modification": "方向校正、RGB PNG。强度为 heavy（见报告参数），未缩放。"
+  },
+  {
+    "file": "screen-youbike-mild.png",
+    "level": "mild",
+    "source_id": "screen-youbike",
+    "title": "YouBike 2.0E display.jpg",
+    "author": "嘉義市政府",
+    "license": "嘉義市政府政府網站資料開放宣告（署名）",
+    "license_url": "https://commons.wikimedia.org/wiki/File:YouBike_2.0E_display.jpg#Summary",
+    "source": "https://commons.wikimedia.org/wiki/File:YouBike_2.0E_display.jpg",
+    "object_group": "youbike-chiayi",
+    "sha256": "e0c4656b7d1e35187e419499977731d9e265cc713d04a59b3a5d076842f5198c",
+    "modification": "方向校正、RGB PNG。强度为 mild（见报告参数），未缩放。"
+  },
+  {
+    "file": "screen-youbike-medium.png",
+    "level": "medium",
+    "source_id": "screen-youbike",
+    "title": "YouBike 2.0E display.jpg",
+    "author": "嘉義市政府",
+    "license": "嘉義市政府政府網站資料開放宣告（署名）",
+    "license_url": "https://commons.wikimedia.org/wiki/File:YouBike_2.0E_display.jpg#Summary",
+    "source": "https://commons.wikimedia.org/wiki/File:YouBike_2.0E_display.jpg",
+    "object_group": "youbike-chiayi",
+    "sha256": "e0c4656b7d1e35187e419499977731d9e265cc713d04a59b3a5d076842f5198c",
+    "modification": "方向校正、RGB PNG。强度为 medium（见报告参数），未缩放。"
+  },
+  {
+    "file": "canon-cb-2lh-motion.png",
+    "level": "motion",
+    "source_id": "canon-cb-2lh",
+    "title": "Canon Battery Charger CB-2LH.jpg",
+    "author": "Wiki.cullin",
+    "license": "CC0 1.0 Universal",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "source": "https://commons.wikimedia.org/wiki/File:Canon_Battery_Charger_CB-2LH.jpg",
+    "object_group": "canon-cb-2lh-2017",
+    "sha256": "d663945cf5d3bada59bbddbd0097c046b6d4fd2625ae1a57b79d7f9cc69a1962",
+    "modification": "方向校正、RGB PNG。强度为 motion（见报告参数），未缩放。"
+  },
+  {
+    "file": "seven-life-aa-aaa-mild.png",
+    "level": "mild",
+    "source_id": "seven-life-aa-aaa",
+    "title": "1.5V Lithium Battery Charger and Cable Back Picture.png",
+    "author": "TealComet",
+    "license": "CC BY-SA 4.0 International",
+    "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "source": "https://commons.wikimedia.org/wiki/File:1.5V_Lithium_Battery_Charger_and_Cable_Back_Picture.png",
+    "object_group": "seven-life-sl-charge-aa-aaa-2023",
+    "sha256": "ce8b5d0248b9a6419c343f67cc946dffc7dec161f936573d0fd2a79548d97066",
+    "modification": "方向校正、RGB PNG。强度为 mild（见报告参数），未缩放。"
+  }
+]

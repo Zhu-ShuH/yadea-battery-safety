@@ -1,0 +1,65 @@
+{
+  "turns": [
+    {
+      "question": "你是谁？我把这辆车叫作小橙，请跟它打声招呼。",
+      "mode": "qwen",
+      "model": "qwen3-vl-plus",
+      "source": "通义千问 · 电池小助理",
+      "reason": "generated",
+      "answer": "你好，小橙！我是电池小助理，负责帮你留意充电安全和电池状态～",
+      "history": 0
+    },
+    {
+      "question": "我刚才给车取了什么名字？",
+      "mode": "qwen",
+      "model": "qwen3-vl-plus",
+      "source": "通义千问 · 电池小助理",
+      "reason": "generated",
+      "answer": "小橙",
+      "history": 2
+    },
+    {
+      "photo": "双圆表与数字里程窗",
+      "model": "qwen3-vl-plus",
+      "readings": [
+        {
+          "label": "速度",
+          "value": "0",
+          "unit": "km/h"
+        },
+        {
+          "label": "转速",
+          "value": "1000",
+          "unit": "rpm"
+        },
+        {
+          "label": "总里程",
+          "value": "99900",
+          "unit": "km"
+        },
+        {
+          "label": "小计里程",
+          "value": "300.2",
+          "unit": "km"
+        }
+      ]
+    },
+    {
+      "question": "图上总里程和小计里程分别是多少？",
+      "mode": "local_rules",
+      "source": "千问视觉 · 待核对",
+      "reason": "photo_record",
+      "answer": "千问从图片读到：总里程 99900km，请对照原图核对。",
+      "history": 4
+    },
+    {
+      "question": "单看这张图，小计里程是多少？",
+      "mode": "local_rules",
+      "source": "千问视觉 · 待核对",
+      "reason": "photo_record",
+      "answer": "千问从图片读到：小计里程 300.2km，请对照原图核对。",
+      "history": 6
+    }
+  ],
+  "cloud_image_requests": 1
+}

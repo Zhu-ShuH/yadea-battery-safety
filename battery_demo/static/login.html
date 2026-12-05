@@ -1,5 +1,72 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>账号登录 · 电安卫士</title><script src="/static/theme.js"></script><link rel="stylesheet" href="/static/tokens.css"><link rel="stylesheet" href="/static/ui.css"><link rel="stylesheet" href="/static/platform.css"><script defer src="/static/login.js"></script></head>
-<body><header><a class="brand" href="/platform"><i aria-hidden="true">ϟ</i> 电安卫士</a><span>本地仿真环境</span><button class="theme-switch" type="button" data-theme-switch><svg data-icon="system" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z"/></svg><svg data-icon="light" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2.4M12 19.6V22M4.2 4.2l1.7 1.7M18.1 18.1l1.7 1.7M2 12h2.4M19.6 12H22M4.2 19.8l1.7-1.7M18.1 5.9l1.7-1.7"/></svg><svg data-icon="dark" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.8A8.8 8.8 0 0 1 9.2 3.5a8.8 8.8 0 1 0 11.3 11.3Z"/></svg></button></header><main class="login"><form>
-<h1>账号登录</h1><p id="area"></p><label>账号<input name="username" autocomplete="username" required maxlength="100" autofocus></label><label>密码<input name="password" type="password" autocomplete="current-password" required maxlength="256"></label>
-<button>登录</button><p role="alert"></p></form></main></body></html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#f1f5f9">
+  <title>账号登录 · 电安卫士</title>
+  <script src="/static/theme.js"></script>
+  <link rel="stylesheet" href="/static/tokens.css">
+  <link rel="stylesheet" href="/static/ui.css">
+  <link rel="stylesheet" href="/static/platform.css">
+  <script defer src="/static/ui.js"></script>
+  <script defer src="/static/login.js"></script>
+</head>
+<body class="login-page">
+  <header class="portal-header">
+    <div class="portal-header-inner">
+      <a class="brand" href="/platform">
+        <span class="brand-badge" aria-hidden="true"><span></span></span>
+        <span class="brand-name">电安卫士</span>
+      </a>
+      <div class="portal-header-meta">
+        <span class="env-pill">本地仿真环境</span>
+        <button class="theme-switch" type="button" data-theme-switch>
+          <svg width="18" height="18" data-icon="system" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z"/></svg>
+          <svg width="18" height="18" data-icon="light" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2.4M12 19.6V22M4.2 4.2l1.7 1.7M18.1 18.1l1.7 1.7M2 12h2.4M19.6 12H22M4.2 19.8l1.7-1.7M18.1 5.9l1.7-1.7"/></svg>
+          <svg width="18" height="18" data-icon="dark" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.8A8.8 8.8 0 0 1 9.2 3.5a8.8 8.8 0 1 0 11.3 11.3Z"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <div class="login-shell">
+    <nav class="login-wayfinding" aria-label="登录入口切换">
+      <a class="login-back" href="/platform">← 平台首页</a>
+      <div class="login-switch" role="group" aria-label="工作区入口">
+        <a href="/owner" data-switch-area="owner">车主服务</a>
+        <a href="/console" data-switch-area="staff">员工工作台</a>
+      </div>
+    </nav>
+
+    <main class="login">
+      <form id="login-form" novalidate>
+        <div class="login-head">
+          <h1>账号登录</h1>
+          <p id="area" class="login-area-badge">工作区</p>
+        </div>
+        <p id="area-subtitle" class="login-subtitle">请使用当前工作区对应账号登录，两端会话彼此独立。</p>
+
+        <label>账号
+          <input name="username" autocomplete="username" placeholder="请输入登录账号" required maxlength="100" autofocus>
+        </label>
+        <div id="area-tip" class="login-tip" hidden></div>
+
+        <label>密码
+          <input name="password" type="password" autocomplete="current-password" placeholder="请输入登录密码" required maxlength="256">
+        </label>
+
+        <button type="submit" class="button login-submit">登录</button>
+        <p role="alert" class="login-alert" hidden></p>
+      </form>
+
+      <details class="login-guide" id="login-guide">
+        <summary>本机演示账号速查（点击填入账号）</summary>
+        <div class="login-guide-body">
+          <div class="login-role-chips" id="login-role-chips"></div>
+          <p class="login-guide-note">说明：初始随机密码会在首次启动时生成于本地 <code>var/login/首次登录.txt</code>，系统不会在前端预置或明文暴露密码。</p>
+        </div>
+      </details>
+    </main>
+  </div>
+</body>
+</html>

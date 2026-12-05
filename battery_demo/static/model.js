@@ -12,8 +12,9 @@
   dialog.innerHTML = `
     <header class="model-dialog__header">
       <div>
-        <h2 id="model-heading" tabindex="-1">雅迪云模型设置</h2>
-        <p>按主办方提供的接口资料填写，保存后即可测试。</p>
+        <h2 id="model-heading" tabindex="-1">数据研判模型设置</h2>
+        <a href="/qwen">配置电池小助理 · 通义千问</a>
+        <p>此接口用于后台数据研判，可在这里配置 DeepSeek。</p>
       </div>
       <button class="button button-secondary model-dialog__close" type="button" data-model-close>关闭</button>
     </header>

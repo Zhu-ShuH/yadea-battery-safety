@@ -2,7 +2,17 @@
 
 (() => {
   const el = id => document.getElementById(id);
+  if (!/^https?:$/.test(location.protocol) || location.pathname.replace(/\/$/, "") !== "/owner") return;
+  const stylesLoaded = [...document.querySelectorAll('link[rel="stylesheet"]')].every(link => {
+    try {
+      return link.sheet?.cssRules.length > 0;
+    } catch {
+      return false;
+    }
+  });
+  if (!stylesLoaded) el("owner-entry-note").textContent = "部分页面样式未加载。可继续查看车辆，或重新加载以恢复布局。";
   const stages = { pending: "待处理", assigned: "已指派", reviewed: "已核查", closed: "已结案" };
+  const fbStates = { pending: "待受理", replied: "已回复", resolved: "已解决" };
   const stageName = value => stages[value] ?? "状态待确认";
   const dates = new Intl.DateTimeFormat("zh-CN", {
     year: "numeric", month: "2-digit", day: "2-digit",
@@ -10,10 +20,12 @@
   });
   const uncertain = new Map();
   const accountMode = Boolean(document.documentElement.dataset.accountArea);
+  const accountChannel = accountMode && typeof BroadcastChannel !== "undefined" ? new BroadcastChannel("battery-owner-session") : null;
   let token = "";
   let summary = null;
   let selected = null;
   let section = "batteries";
+  let savedScrollY = 0;
   let active = null;
   let writing = false;
   let timer;
@@ -31,6 +43,10 @@
     box.hidden = !value;
   }
 
+  function toast(text, tone = "info") {
+    window.ui?.showToast?.(text, tone);
+  }
+
   function action(label, key, value, primary = false) {
     const button = node("button", label, primary ? "button button-primary" : "button button-secondary");
     button.type = "button";
@@ -46,102 +62,451 @@
   function risk(pack) {
     if (pack.severity === "red") return ["高风险提醒", "red"];
     if (pack.severity === "yellow") return ["风险提醒", "yellow"];
-    if (pack.severity === "normal" && pack.data_status === "valid") return ["暂无规则提醒", "normal"];
+    if (pack.severity === "normal" && pack.data_status === "valid") return ["未见安全提醒", "normal"];
     return ["风险待确认", "unknown"];
   }
 
   let currentVehicle = null;
+  let chatLinkPending = location.hash === "#chat";
   let feedbackDraft = null;
-  function openFeedback(pack) {
-    if (!pack) return;
-    const form=el("feedback-form");
-    if(feedbackDraft?.battery!==pack.battery_id){
-      form.reset();feedbackDraft={battery:pack.battery_id,key:crypto.randomUUID()};
-      el("feedback-result").textContent="";
+  const followupDrafts = new Map();
+  const assistant = createOwnerAssistant({
+    headers: () => accountMode ? {} : { Authorization: "Bearer " + token },
+    onExpired: () => accountMode ? location.reload() : signOut("请重新登录。"),
+    onAction(battery, info) {
+      const pack = summary?.batteries.find(p => p.battery_id === battery);
+      if (!pack || battery !== currentVehicle) return;
+      if (info.action === "ticket") {
+        const ticket = summary.tickets.find(t => t.id === info.ticket_id && t.battery_id === battery);
+        if (ticket) { stop(); openTicket(ticket); refresh(); return; }
+      }
+      if (info.action === "request" && (info.event_id || pack.event_id)) {
+        const eid = info.event_id || pack.event_id;
+        const target = [...el("account").querySelectorAll("[data-request-event]")].find(b => b.dataset.requestEvent === eid);
+        if (target) { target.scrollIntoView({ block: "center" }); target.focus(); return; }
+      }
+      const draft = info.draft || {};
+      const attachments = Array.isArray(info.attachments) && info.attachments.length ? info.attachments : undefined;
+      openFeedback(pack, {
+        attachments,
+        description: draft.description,
+        category: draft.category,
+        urgency: draft.urgency,
+      });
+    },
+    onMaterial(battery, fid, attachments, description) {
+      const pack = summary?.batteries.find(p => p.battery_id === battery);
+      if (!pack || battery !== currentVehicle) return;
+      const list = Array.isArray(attachments) ? attachments : (attachments ? [attachments] : []);
+      if (fid) feedbackAction(fid, "followup", description, list);
+      else openFeedback(pack, { attachments: list, description });
+    },
+    onNavigateRide(battery) {
+      if (battery !== currentVehicle) return;
+      if (section !== "mobility") showSection("mobility");
+      requestAnimationFrame(() => {
+        const mob = el("mobility-list")?.querySelector(".owner-mobility");
+        if (mob) mob.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
     }
-    el("feedback-vehicle").textContent="当前车辆 · "+pack.battery_id;
+  });
+  function syncFeedbackCharHint() {
+    const hint = el("feedback-char-hint");
+    if (!hint) return;
+    const len = el("feedback-form").elements.description.value.trim().length;
+    const hasAttach = Boolean(feedbackDraft?.attachments?.length || feedbackDraft?.attachment);
+    if (hasAttach) {
+      hint.dataset.state = "ok";
+      hint.textContent = `已附确认图片，文字说明可选填（${len} / 1500 字）`;
+    } else if (len === 0) {
+      delete hint.dataset.state;
+      hint.textContent = "至少填写 5 个字，或通过小助理附确认图片（0 / 1500 字）";
+    } else if (len < 5) {
+      hint.dataset.state = "warn";
+      hint.textContent = `还差 ${5 - len} 字（至少 5 字 · ${len} / 1500）`;
+    } else {
+      hint.dataset.state = "ok";
+      hint.textContent = `内容完整（${len} / 1500 字）`;
+    }
+  }
+  el("feedback-form").elements.description.addEventListener("input", syncFeedbackCharHint);
+
+  function openFeedback(pack, options = {}) {
+    if (!pack) return;
+    const form = el("feedback-form");
+    const attachList = Array.isArray(options.attachments) ? options.attachments
+      : (options.attachment ? [options.attachment] : null);
+    const hasPrefill = Boolean(attachList?.length || options.relatedTicket || options.description || options.category || options.urgency);
+    if (feedbackDraft?.battery !== pack.battery_id || hasPrefill) {
+      form.reset();
+      feedbackDraft = { battery: pack.battery_id, key: crypto.randomUUID(), ...options, attachments: attachList || [] };
+      form.elements.description.value = options.description || "";
+      if (options.category) {
+        const cat = form.querySelector('input[name="category"][value="' + CSS.escape(options.category) + '"]');
+        if (cat) cat.checked = true;
+      }
+      if (options.urgency) {
+        const urg = form.querySelector('input[name="urgency"][value="' + CSS.escape(options.urgency) + '"]');
+        if (urg) urg.checked = true;
+      }
+      el("feedback-result").textContent = "";
+    }
+    const label = pack.nickname ? pack.nickname + "（" + pack.battery_id + "）" : pack.battery_id;
+    el("feedback-vehicle").textContent = "当前车辆 · " + label;
+    const count = feedbackDraft.attachments?.length || 0;
+    message("feedback-material", count ? ("已核对的 " + count + " 张图片将随本次反馈提交。") :
+      feedbackDraft.relatedTicket ? "同一现象再次出现 · 引用原工单 " + feedbackDraft.relatedTicket : "");
+    syncFeedbackCharHint();
     el("feedback-dialog").showModal();
   }
-  for(const [id,key,items] of [
-    ["feedback-types","category",["电池异常","充电异常","数据不上报","对提醒有疑问","售后与网点","其他建议"]],
-    ["feedback-urgency","urgency",["一般咨询","希望尽快回复","涉及安全，请尽快处理"]]]){
-    items.forEach((item,index)=>{const label=node("label",null,"chip"), radio=node("input");radio.type="radio";radio.name=key;radio.value=item;radio.defaultChecked=index===0;label.append(radio,document.createTextNode(item));el(id).append(label);});
+  for (const [id, key, items] of [
+    ["feedback-types", "category", ["电池异常", "充电异常", "数据不上报", "对提醒有疑问", "售后与网点", "其他建议"]],
+    ["feedback-urgency", "urgency", ["一般咨询", "希望尽快回复", "涉及安全，请尽快处理"]]]) {
+    items.forEach((item, index) => {
+      const label = node("label", null, "chip"), radio = node("input");
+      radio.type = "radio"; radio.name = key; radio.value = item; radio.defaultChecked = index === 0;
+      label.append(radio, document.createTextNode(item));
+      el(id).append(label);
+    });
   }
-  el("feedback-cancel").onclick=()=>el("feedback-dialog").close();
-  el("feedback-fab").onclick=()=>openFeedback(summary?.batteries.find(p=>p.battery_id===currentVehicle));
-  el("feedback-form").onsubmit=event=>{
-    event.preventDefault();if(writing||!feedbackDraft)return;
-    const form=event.currentTarget,data=Object.fromEntries(new FormData(form));
-    data.description=data.description.trim();
-    if(data.description.length<5){el("feedback-result").textContent="请至少填写 5 个字。";return;}
-    const signature=JSON.stringify(data);
-    if(feedbackDraft.signature && feedbackDraft.signature!==signature)feedbackDraft.key=crypto.randomUUID();
-    feedbackDraft.signature=signature;data.request_id=feedbackDraft.key;
-    const b=form.querySelector(".sub");b.disabled=true;window.ui?.busy?.(b,true);busy(true);
-    void request("batteries/"+encodeURIComponent(feedbackDraft.battery)+"/feedback","POST",v=>{
-      b.disabled=false;window.ui?.busy?.(b,false);el("feedback-dialog").close();feedbackDraft=null;form.reset();
-      window.ui?.showToast?.("反馈已提交 · "+v.id,"success");setTimeout(refresh,250);
-    },()=>{b.disabled=false;window.ui?.busy?.(b,false);el("feedback-result").textContent="未收到回执，请保留内容并重试。";},data);
+  el("feedback-cancel").onclick = () => el("feedback-dialog").close();
+  el("feedback-fab").onclick = () => {
+    const pack = summary?.batteries.find(p => p.battery_id === currentVehicle);
+    if (pack) assistant.open(pack, null, summary.tickets);
+  };
+  let nicknameBattery = null;
+  function openNicknameDialog(pack) {
+    if (!pack) return;
+    nicknameBattery = pack.battery_id;
+    el("nickname-vehicle").textContent = "绑定电池编号 · " + pack.battery_id + (pack.model ? " · " + pack.model : "");
+    el("nickname-input").value = pack.nickname || "";
+    el("nickname-clear").hidden = !pack.nickname;
+    el("nickname-dialog").showModal();
+    el("nickname-input").focus();
+  }
+  function saveNickname(value) {
+    if (!nicknameBattery || writing) return;
+    const bid = nicknameBattery;
+    const pack = summary?.batteries.find(p => p.battery_id === bid);
+    const cleaned = value.trim().slice(0, 20);
+    el("nickname-save").disabled = true;
+    busy(true);
+    void request("batteries/" + encodeURIComponent(bid) + "/nickname", "PUT", res => {
+      el("nickname-save").disabled = false;
+      el("nickname-dialog").close();
+      if (pack) pack.nickname = res.nickname || "";
+      toast(res.nickname ? "已更新车辆昵称：" + res.nickname : "已恢复默认车辆名称", "success");
+      showSummary();
+    }, () => {
+      el("nickname-save").disabled = false;
+      toast("修改昵称未完成，请重试。", "error");
+    }, { nickname: cleaned });
+  }
+  el("nickname-cancel").onclick = () => el("nickname-dialog").close();
+  el("nickname-clear").onclick = () => saveNickname("");
+  el("nickname-form").onsubmit = event => {
+    event.preventDefault();
+    saveNickname(el("nickname-input").value);
+  };
+  el("feedback-form").onsubmit = event => {
+    event.preventDefault();
+    if (writing || !feedbackDraft) return;
+    const form = event.currentTarget, data = Object.fromEntries(new FormData(form));
+    data.description = data.description.trim();
+    if (feedbackDraft.attachments?.length) data.attachments = feedbackDraft.attachments;
+    else if (feedbackDraft.attachment) data.attachments = [feedbackDraft.attachment];
+    if (feedbackDraft.relatedTicket) data.related_ticket_id = feedbackDraft.relatedTicket;
+    if (!data.attachments?.length && data.description.length < 5) { el("feedback-result").textContent = "请至少填写 5 个字。"; return; }
+    const signature = JSON.stringify(data);
+    if (feedbackDraft.signature && feedbackDraft.signature !== signature) feedbackDraft.key = crypto.randomUUID();
+    feedbackDraft.signature = signature; data.request_id = feedbackDraft.key;
+    const b = form.querySelector(".sub"); b.disabled = true; window.ui?.busy?.(b, true); busy(true);
+    void request("batteries/" + encodeURIComponent(feedbackDraft.battery) + "/feedback", "POST", v => {
+      if (data.attachments?.length) assistant.submitted(feedbackDraft.battery);
+      b.disabled = false; window.ui?.busy?.(b, false); el("feedback-dialog").close(); feedbackDraft = null; form.reset();
+      toast("反馈已提交 · " + v.id, "success");
+      setTimeout(refresh, 250);
+    }, () => { b.disabled = false; window.ui?.busy?.(b, false); el("feedback-result").textContent = "未收到回执，请保留内容并重试。"; }, data);
   };
 
+  function feedbackAction(fid, act, body = "", attachments = []) {
+    if (writing) return;
+    const draftKey = fid + "/" + act;
+    const signature = JSON.stringify([act, body, attachments]);
+    if (followupDrafts.get(draftKey)?.signature !== signature) {
+      followupDrafts.set(draftKey, { signature, body, attachments, key: crypto.randomUUID() });
+    }
+    const write = { action: act, body, request_id: followupDrafts.get(draftKey).key, attachments };
+    busy(true);
+    void request("feedback/" + encodeURIComponent(fid) + "/action", "POST", () => {
+      followupDrafts.delete(draftKey);
+      if (attachments.length) assistant.submitted(currentVehicle);
+      toast(act === "resolve" ? "已确认问题解决" : act === "followup" ? "已发送补充说明" : "已标为已读", "success");
+      setTimeout(refresh, 200);
+    }, error => {
+      toast(error.detail || "未收到办理回执，请重试原操作。", "error");
+      if (summary && act === "followup") showSummary();
+    }, write);
+  }
+
   function packCard(pack) {
-    const card=node("article",null,"reference-view"), t=pack.telemetry||{};
-    const [label,level]=risk(pack);
-    const palette={red:["需要尽快处理","var(--danger)","var(--danger-bg)","查看当前告警并申请售后核查。"],yellow:["有一点异常","var(--warn)","var(--warn-bg)","请关注提示，可申请网点核查。"],normal:["当前未见规则异常","var(--ok)","var(--ok-bg)","继续关注电池状态和最新采样。"],unknown:["暂时无法判断","var(--unknown)","var(--unknown-bg)","当前数据不足，请检查数据同步。"]};
-    const [headline,color,bg,advice]=palette[level];
-    const hero=node("section",null,"hero"),row=node("div",null,"row"),dot=node("i",null,"dot");
-    dot.style.background=color;row.append(dot,node("h1",headline));hero.append(row,node("p","我的电动车（"+pack.battery_id+"） · "+label));
-    const tip=node("div",null,"advice");tip.style.background=bg;tip.append(node("div",level==="normal" && pack.charge_outlook?.status==="review_suggested" ? "未来两分钟的充电预测已达到复核阈值，建议关注。" : advice,"t"),node("div",pack.data_status==="valid"?"依据当前回放的已提交窗口":"遥测数据不足，保留已有规则提醒","d"));hero.append(tip);card.append(hero);
-    const life=pack.aging?.status==="available" ? pack.aging : null;
-    const kpis=node("div",null,"kpis");
-    for(const [title,value,caption] of [["容量健康度",life?life.soh.toFixed(1)+"%":"—",life?"模拟容量估算":"容量历史或模型不可用"],["预计剩余寿命",life?life.months.toFixed(1)+" 个月":"—",life?"至容量降至 80%":"暂无有效估算"],["本窗最高温度",t.temperature==null?"—":t.temperature.toFixed(1)+"°C","电量 "+(t.soc==null?"—":Math.round(t.soc)+"%")]]){
-      const k=node("div",null,"k");k.append(node("div",title,"l"),node("div",value,"v"),node("div",caption,"s"));kpis.append(k);
-    }card.append(kpis);
-    const basis=node("details");basis.className="aging-details";
-    basis.append(node("summary","查看健康度与剩余寿命预测依据"));
-    const facts=node("div",null,"c");
-    if(life){
-      const band=life.days_band;
-      facts.append(node("p","数据来源：长期老化仿真，每 30 天一次标准放电容量测量。额定容量 "+life.rated_ah+" Ah。"),
-        node("p","按最近平均每天 "+life.cycles_per_day.toFixed(2)+" 个等效满循环、均温 "+life.temperature_c.toFixed(1)+" °C 继续使用。六次测量的容量趋势约每月下降 "+life.fade_per_month.toFixed(2)+" 个百分点。"),
-        node("p","模拟校准的 90% 预测区间：健康度 "+life.soh_band.map(x=>x.toFixed(1)).join("–")+"%；剩余寿命 "+band.map(x=>(x/30.4375).toFixed(1)).join("–")+" 个月。"),
-        node("p","寿命终点定义为容量首次降至额定容量的 80%。温度、负载或使用频率改变后，实际剩余时间也会改变。"));
-      const table=node("table");table.className="aging-measurements";
-      const head=table.createTHead().insertRow();for(const title of ["使用天数","测得容量","容量占比"]){head.append(node("th",title));}
-      const body=table.createTBody();
-      for(const h of life.history){const row=body.insertRow();for(const value of [h.day+" 天",h.discharge_ah.toFixed(3)+" Ah",(100*h.discharge_ah/life.rated_ah).toFixed(1)+"%"])row.insertCell().textContent=value;}
+    const card = node("article", null, "reference-view"), t = pack.telemetry || {};
+    const [label, level] = risk(pack);
+    const palette = {
+      red: ["需要尽快处理", "var(--danger)", "var(--danger-bg)",
+        "请立即停止充电、远离电池并切勿自行拆解；如见烟雾、异味或鼓包，请拨打当地应急救援并联系授权网点。"],
+      yellow: ["有一点异常", "var(--warn)", "var(--warn-bg)",
+        "检测到充电指标偏离，建议结束本次充电并申请授权网点核查。"],
+      normal: ["电池状态正常", "var(--ok)", "var(--ok-bg)",
+        "当前运行平稳，继续保持良好充电习惯即可。"],
+      unknown: ["暂时无法判断", "var(--unknown)", "var(--unknown-bg)",
+        "当前采样不足，无法推定安全；请检查采集连接并持续关注。"]
+    };
+    const [headline, color, bg, advice] = palette[level];
+    const hero = node("section", null, "hero"), row = node("div", null, "row"), dot = node("i", null, "dot");
+    dot.style.background = color;
+    row.append(dot, node("h1", headline));
+    const modelTag = [pack.battery_id, pack.model, pack.batch ? "批次 " + pack.batch : ""].filter(Boolean).join(" · ");
+    const vehicleLine = node("p", null, "vehicle-subline");
+    const displayName = pack.nickname || "我的电动车";
+    vehicleLine.append(document.createTextNode(displayName + "（" + modelTag + "） · " + label + " "));
+    const renameBtn = node("button", pack.nickname ? "改昵称" : "设昵称", "nickname-btn");
+    renameBtn.type = "button";
+    renameBtn.onclick = () => openNicknameDialog(pack);
+    vehicleLine.append(renameBtn);
+    hero.append(row, vehicleLine);
+    const tip = node("div", null, "advice");
+    tip.style.background = bg;
+    tip.append(
+      node("div", level === "normal" && pack.charge_outlook?.status === "review_suggested"
+        ? "未来 2 分钟充电温升或压差趋势偏高，建议留意充电状态并可按需核查。" : advice, "t"),
+      node("div", pack.data_status === "valid" ? "依据最近 30 秒采样数据（本地仿真）" : "遥测数据不足，既有高风险提醒保持可见", "d")
+    );
+    hero.append(tip);
+
+    // 风险态首屏置顶主动作，避免车主紧急情况下翻找核查入口。
+    const heroActions = node("div", null, "hero-actions");
+    if (pack.ticket_id) {
+      heroActions.append(action("查看本次工单进度", "ticketId", pack.ticket_id, level === "red" || level === "yellow"));
+    } else if (pack.event_id && !uncertain.has(pack.event_id)) {
+      const b = action("立即申请网点核查", "requestEvent", pack.event_id, true);
+      b.dataset.battery = pack.battery_id;
+      heroActions.append(b);
+    }
+    if (heroActions.childElementCount) hero.append(heroActions);
+    card.append(hero);
+
+    // 电池小助理入口（随车况与未读售后回复展示动态轻提醒）
+    let entryTone = "", entryBadge = "", entrySub = "问车况、算续航、拍铭牌或查养护";
+    if (level === "red") {
+      entryTone = " is-danger";
+      entryBadge = "紧急指引";
+      entrySub = "已触发高风险预警，点我查看应急步骤与报修";
+    } else if (level === "yellow") {
+      entryTone = " is-warn";
+      entryBadge = "建议核查";
+      entrySub = "充电指标有偏离，点我了解原因与应对措施";
+    } else if (pack.unread_feedback_count > 0) {
+      entryTone = " is-warn";
+      entryBadge = pack.unread_feedback_count + " 条售后回复";
+      entrySub = "售后已回复你的问题反馈，点我快速查看";
+    } else if (pack.charge_outlook?.status === "review_suggested") {
+      entryTone = " is-warn";
+      entryBadge = "充电关注";
+      entrySub = "未来两分钟充电风险提示，点我了解详情";
+    }
+    const entry = node("section", null, "assistant-entry" + entryTone);
+    const entryTitle = node("div");
+    const entryHead = node("div", null, "assistant-entry-title");
+    entryHead.append(node("strong", "电池小助理"));
+    if (entryBadge) entryHead.append(node("span", entryBadge, "assistant-entry-badge"));
+    entryTitle.append(entryHead, node("p", entrySub));
+    const consult = node("button", level === "red" ? "立即咨询" : "开始聊天", "button button-primary");
+    consult.type = "button"; consult.onclick = () => assistant.open(pack, null, summary.tickets);
+    entry.append(entryTitle, consult); card.append(entry);
+
+    const life = pack.aging?.status === "available" ? pack.aging : null;
+    const kpis = node("div", null, "kpis");
+    for (const [title, value, unit, caption] of [
+      ["容量健康度", life ? life.soh.toFixed(1) : "—", life ? "%" : "", life ? "模拟容量估算" : "容量历史或模型不可用"],
+      ["预计剩余寿命", life ? life.months.toFixed(1) : "—", life ? "个月" : "", life ? "至容量降至 80%" : "暂无有效估算"],
+      ["电池温度", t.temperature == null ? "—" : t.temperature.toFixed(1), t.temperature == null ? "" : "°C", "近 30 秒最高 · 电量 " + (t.soc == null ? "—" : Math.round(t.soc) + "%")]
+    ]) {
+      const k = node("div", null, "k");
+      const vNode = node("div", value, "v");
+      if (unit) vNode.append(node("small", unit));
+      k.append(node("div", title, "l"), vNode, node("div", caption, "s"));
+      kpis.append(k);
+    }
+    card.append(kpis);
+
+    if (pack.charging_tips?.length) {
+      const tipSec = node("section", null, "tips-sec");
+      tipSec.append(node("h2", "安全充电与养护建议"));
+      const list = node("ul", null, "tips-list");
+      for (const item of pack.charging_tips) list.append(node("li", item));
+      tipSec.append(list);
+      card.append(tipSec);
+    }
+
+    const switcher = buildVehicleSwitcher(pack);
+    if (switcher) card.append(switcher);
+    return card;
+  }
+
+  function buildVehicleSwitcher(pack) {
+    if (!summary?.batteries || summary.batteries.length <= 1) return null;
+    const sec = node("section"), veh = node("div", null, "veh");
+    sec.append(node("h2", "切换我的车辆"), veh);
+    summary.batteries.forEach(item => {
+      const b = node("button", null, item.battery_id === pack.battery_id ? "on" : "");
+      b.type = "button";
+      b.setAttribute("aria-pressed", String(item.battery_id === pack.battery_id));
+      b.append(node("div", item.nickname || item.model || "我的电动车", "n"), node("div", item.battery_id, "i"), node("div", risk(item)[0], "s"));
+      b.onclick = () => {
+        if (currentVehicle !== item.battery_id) assistant.reset();
+        currentVehicle = item.battery_id; showSummary();
+      };
+      veh.append(b);
+    });
+    return sec;
+  }
+
+  function mobilityCard(pack) {
+    const card = node("article", null, "reference-view");
+    const life = pack.aging?.status === "available" ? pack.aging : null;
+    const head = node("section", null, "tab-vehicle-bar");
+    const displayName = pack.nickname || "我的电动车";
+    head.append(
+      node("strong", displayName + " · " + pack.battery_id),
+      node("span", pack.model ? pack.model + " · 续航与健康分析" : "续航模拟与电池健康分析", "hint")
+    );
+    card.append(head);
+
+    if (pack.telemetry) {
+      card.append(ownerMobility.blocks(pack, rideAction));
+    }
+
+    const basis = node("details"); basis.className = "aging-details";
+    basis.append(node("summary", "查看健康度与剩余寿命预测依据"));
+    const facts = node("div", null, "c");
+    if (life) {
+      const band = life.days_band;
+      facts.append(
+        node("p", "数据来源：长期老化仿真，每 30 天一次标准放电容量测量。额定容量 " + life.rated_ah + " Ah。"),
+        node("p", "按最近平均每天 " + life.cycles_per_day.toFixed(2) + " 个等效满循环、均温 " + life.temperature_c.toFixed(1) + " °C 继续使用。六次测量的容量趋势约每月下降 " + life.fade_per_month.toFixed(2) + " 个百分点。"),
+        node("p", "模拟校准的 90% 预测区间：健康度 " + life.soh_band.map(x => x.toFixed(1)).join("–") + "%；剩余寿命 " + band.map(x => (x / 30.4375).toFixed(1)).join("–") + " 个月。"),
+        node("p", "寿命终点定义为容量首次降至额定容量的 80%。温度、负载或使用频率改变后，实际剩余时间也会改变。")
+      );
+      const table = node("table"); table.className = "aging-measurements";
+      const thead = table.createTHead().insertRow();
+      for (const title of ["使用天数", "测得容量", "容量占比"]) thead.append(node("th", title));
+      const body = table.createTBody();
+      for (const h of life.history) {
+        const r = body.insertRow();
+        for (const value of [h.day + " 天", h.discharge_ah.toFixed(3) + " Ah", (100 * h.discharge_ah / life.rated_ah).toFixed(1) + "%"]) {
+          r.insertCell().textContent = value;
+        }
+      }
       facts.append(table);
-    }else facts.append(node("p","需要六次连续的模拟容量测量和可用模型。"));
-    basis.append(facts);card.append(basis);
-    const section=node("section"),veh=node("div",null,"veh");section.append(node("h2","我的车辆"),veh);
-    summary.batteries.forEach(item=>{const b=node("button",null,item.battery_id===pack.battery_id?"on":"");b.type="button";b.setAttribute("aria-pressed",String(item.battery_id===pack.battery_id));b.append(node("div","我的电动车","n"),node("div",item.battery_id,"i"),node("div",risk(item)[0],"s"));b.onclick=()=>{currentVehicle=item.battery_id;showSummary();};veh.append(b);});card.append(section);
-    const actions=node("div",null,"ticket-actions");
-    if(pack.ticket_id)actions.append(action("查看本次工单","ticketId",pack.ticket_id));
-    else if(pack.event_id&&!uncertain.has(pack.event_id)){const b=action("申请核查","requestEvent",pack.event_id,true);b.dataset.battery=pack.battery_id;actions.append(b);}
-    if(actions.childElementCount)card.append(actions);
-    const fb=node("section",null,"fbsec"),inner=node("div",null,"fbcard"),main=node("div",null,"fbmain"),copy=node("div");
-    copy.append(node("div","遇到问题？直接反馈给我们","fbt"),node("div","电池异常、充电异常、数据不上报，或对提醒有疑问，都可以向本平台售后反馈。","fbd"));
-    main.append(node("span","!","fbicon"),copy);const open=node("button","提交问题反馈","btnp");open.onclick=()=>openFeedback(pack);
-    inner.append(main,open);fb.append(inner);card.append(fb);
-    if(pack.feedback?.length){const history=node("section",null,"fbsec");history.append(node("h2","我的反馈 · "+pack.feedback.length));
-      for(const f of pack.feedback){const item=node("div",null,"fbitem"),head=node("div",null,"fh");head.append(node("strong",f.category,"fbcat"),node("span",f.reply?"已回复":"待受理","fbstat "+(f.reply?"st-closed":"st-pending")));item.append(head,node("div",f.id+" · "+localTime(f.created_at),"fbmeta"),node("p",f.description,"fbdesc"));if(f.reply)item.append(node("p","平台回复："+f.reply,"fbreply"));history.append(item);}card.append(history);}
-    const details=node("details");details.append(node("summary","平台是怎么判定的"),node("div","规则检查连续窗口的温升与电芯压差。充电预测使用最近三个有效窗口；数据不足时保留未知状态。","c"));card.append(details);
-    if(pack.telemetry){
-      const tech=node("details");tech.className="vehicle-tech";
-      tech.append(node("summary","查看技术细节（"+pack.battery_id+"）"));
-      const info=node("div",null,"c");
-      info.append(node("p","最近采样："+(t.time?localTime(t.time):"尚无有效数据")));
-      for(const w of pack.charge_outlook.windows) info.append(node("p",w.start_seq+"–"+w.end_seq+" 秒 · "+w.valid_count+" 帧 · 温升 "+(w.slope??"—")+" °C/min · 压差 "+(w.spread??"—")+" mV"));
-      tech.append(info);card.append(tech,ownerMobility.blocks(pack,rideAction));
-    }return card;
+    } else facts.append(node("p", "需要六次连续的模拟容量测量和可用模型。"));
+    basis.append(facts); card.append(basis);
+
+    const details = node("details");
+    details.append(node("summary", "平台是怎么判定的"), node("div", "规则检查连续窗口的温升与电芯压差；数据不足时保持未知，不会按正常处理。预测仅作辅助提醒，不覆盖既有安全规则。", "c"));
+    card.append(details);
+    return card;
+  }
+
+  function serviceFeedbackCard(pack) {
+    const card = node("article", null, "reference-view");
+    const fb = node("section", null, "fbsec"), inner = node("div", null, "fbcard"), main = node("div", null, "fbmain"), copy = node("div");
+    copy.append(node("div", "遇到问题？直接反馈给我们", "fbt"), node("div", "电池异常、充电异常、数据不上报，或对提醒有疑问，都可以向本平台售后反馈。", "fbd"));
+    main.append(node("span", "!", "fbicon"), copy);
+    const open = node("button", "提交问题反馈", "btnp"); open.type = "button"; open.onclick = () => openFeedback(pack);
+    inner.append(main, open); fb.append(inner); card.append(fb);
+
+    if (pack.feedback?.length) {
+      const history = node("section", null, "fbsec");
+      const hTitle = node("h2", "本车问题反馈 · " + pack.feedback.length);
+      if (pack.unread_feedback_count > 0) {
+        hTitle.append(" ", node("span", pack.unread_feedback_count + " 条新回复", "fb-unread-badge"));
+      }
+      history.append(hTitle);
+      for (const f of pack.feedback) {
+        const item = node("div", null, "fbitem"), head = node("div", null, "fh");
+        const stKey = f.status || (f.reply ? "replied" : "pending");
+        const stCls = stKey === "resolved" ? "st-closed" : stKey === "replied" ? "st-ack" : "st-pending";
+        head.append(node("strong", f.category, "fbcat"), node("span", fbStates[stKey] || "处理中", "fbstat " + stCls));
+        item.append(head, node("div", f.id + " · " + localTime(f.created_at) + (f.owner_unread ? " · 未读回复" : ""), "fbmeta"), node("p", f.description, "fbdesc"));
+        const msgs = Array.isArray(f.messages) && f.messages.length ? f.messages : (f.reply ? [{ sender: "staff", body: f.reply, ts: f.updated_at || f.created_at }] : []);
+        for (const m of msgs) {
+          const bubble = node("p", (m.sender === "staff" ? "平台回复：" : "我的补充：") + m.body, m.sender === "staff" ? "fbreply" : "fbfollow");
+          item.append(bubble);
+        }
+        const fbBar = node("div", null, "fb-actions");
+        if (f.ticket_id) {
+          fbBar.append(action("查看已转核查工单 " + f.ticket_id, "ticketId", f.ticket_id));
+        }
+        if (f.related_ticket_id) fbBar.append(action("查看上次工单 " + f.related_ticket_id, "ticketId", f.related_ticket_id));
+        if (f.attachments?.length) {
+          const material = node("details");
+          material.append(node("summary", "已附 " + f.attachments.length + " 份确认记录"));
+          for (const attachment of f.attachments) {
+            const text = attachment.fields.map(field => field.label + " " + field.value + (field.unit || "")).join("，");
+            material.append(node("p", "版本 " + attachment.version + " · " + (text || "图片待人工核查")));
+          }
+          item.append(material);
+        }
+        if (!f.ticket_id && stKey !== "resolved") {
+          item.append(node("p", stKey === "replied" ? "下一步 · 请查看售后回复，有新情况可继续补充。" : "下一步 · 等待售后调度受理，可继续补充情况。", "hint"));
+        }
+        if (f.owner_unread) {
+          const readBtn = node("button", "标为已读", "button button-secondary");
+          readBtn.type = "button"; readBtn.onclick = () => feedbackAction(f.id, "mark_read");
+          fbBar.append(readBtn);
+        }
+        if (stKey !== "resolved") {
+          const resolveBtn = node("button", "确认已解决", "button button-secondary");
+          resolveBtn.type = "button"; resolveBtn.onclick = () => feedbackAction(f.id, "resolve");
+          fbBar.append(resolveBtn);
+        }
+        if (fbBar.childElementCount) item.append(fbBar);
+        if (stKey !== "resolved") {
+          const fForm = node("form", null, "fb-followup-form");
+          const inp = node("input"); inp.type = "text"; inp.placeholder = "还有疑问？补充追问…"; inp.maxLength = 500; inp.required = true;
+          const send = node("button", "发送追问", "button button-secondary"); send.type = "submit";
+          const addPhoto = node("button", "补充图片", "button button-secondary");
+          addPhoto.type = "button"; addPhoto.onclick = () => assistant.open(pack, f.id, summary.tickets);
+          fForm.append(inp, send, addPhoto);
+          const pending = followupDrafts.get(f.id + "/followup");
+          if (pending) {
+            inp.value = pending.body;
+            const retry = node("button", "重试上次补充", "button button-secondary");
+            retry.type = "button";
+            retry.onclick = () => feedbackAction(f.id, "followup", pending.body, pending.attachments);
+            fForm.append(retry);
+          }
+          fForm.onsubmit = (e) => {
+            e.preventDefault();
+            const val = inp.value.trim();
+            if (val.length >= 2) feedbackAction(f.id, "followup", val);
+          };
+          item.append(fForm);
+        }
+        history.append(item);
+      }
+      card.append(history);
+    }
+    return card;
   }
 
   function ticketRow(ticket) {
     const button = action("", "ticketId", ticket.id);
     button.className = "ticket-link";
     const title = node("span", null);
-    title.append(node("strong", ticket.id, "ticket-number"),
-      node("span", ticket.battery_id + " · " + localTime(ticket.updated_at), "hint"));
+    const sub = [ticket.battery_id, ticket.site_label, localTime(ticket.updated_at)].filter(Boolean).join(" · ");
+    title.append(node("strong", ticket.id, "ticket-number"), node("span", sub, "hint"));
     button.append(title, node("span", stageName(ticket.status), "stage"));
     return button;
   }
@@ -150,15 +515,27 @@
     const { batteries, tickets } = summary;
     el("packs-title").textContent = "已绑定电池 · " + batteries.length;
     const allTickets = section === "tickets";
-    el("tickets-title").textContent = allTickets ? "全部工单 · " + tickets.length : "最近工单";
-    el("all-tickets").hidden = allTickets || tickets.length <= 2;
-    const pack = batteries.find(p=>p.battery_id===currentVehicle) || batteries[0];
-    currentVehicle=pack?.battery_id;
-    el("pack-list").replaceChildren(...(pack?[packCard(pack)]:[]));
-    const visibleTickets = allTickets ? tickets : tickets.slice(0, 2);
+    el("tickets-title").textContent = allTickets ? "全部车辆的工单 · " + tickets.length : "本车最近工单";
+    const pack = batteries.find(p => p.battery_id === currentVehicle) || batteries[0];
+    currentVehicle = pack?.battery_id;
+    el("pack-list").replaceChildren(...(pack ? [packCard(pack)] : []));
+    el("mobility-list")?.replaceChildren(...(pack ? [mobilityCard(pack)] : []));
+    el("feedback-host")?.replaceChildren(...(pack ? [serviceFeedbackCard(pack)] : []));
+    assistant.sync(pack, tickets);
+    const fabDot = el("assistant-fab-dot");
+    if (fabDot) {
+      fabDot.hidden = !(pack && (pack.severity === "red" || pack.severity === "yellow" || pack.unread_feedback_count > 0 || pack.charge_outlook?.status === "review_suggested"));
+    }
+    const navTicketsDot = el("nav-tickets-dot");
+    if (navTicketsDot) {
+      navTicketsDot.hidden = !batteries.some(b => (b.unread_feedback_count || 0) > 0);
+    }
+    const vehicleTickets = tickets.filter(t => t.battery_id === currentVehicle);
+    const visibleTickets = allTickets ? tickets : vehicleTickets.slice(0, 2);
+    el("all-tickets").hidden = allTickets || tickets.length <= visibleTickets.length;
     el("ticket-list").replaceChildren(...visibleTickets.map(ticketRow));
     if (!batteries.length) el("pack-list").append(node("p", "当前账号暂未同步到绑定电池。", "empty"));
-    if (!tickets.length) el("ticket-list").append(node("p", "暂无工单。申请核查后可在这里查看进度。", "empty"));
+    if (!visibleTickets.length) el("ticket-list").append(node("p", "暂无工单。申请核查后可在这里查看进度。", "empty"));
     el("pending-panel").hidden = !uncertain.size;
     el("retry-list").replaceChildren();
     for (const [eventId, battery] of uncertain) {
@@ -173,7 +550,30 @@
   function showTicket(ticket) {
     el("detail-id").textContent = ticket.id;
     el("detail-stage").textContent = stageName(ticket.status);
-    el("detail-battery").textContent = "绑定电池 " + ticket.battery_id;
+    el("detail-battery").textContent = "绑定电池 " + ticket.battery_id + (ticket.source === "feedback" ? " · 来自问题反馈" : "");
+    const pub = el("detail-public");
+    pub.replaceChildren();
+    const pairs = [];
+    const next = { pending: "售后调度待指派，可在原反馈中补充情况。", assigned: "承办网点正在核查。", reviewed: "请查看公开说明，等待结案。", closed: "本单已结案，您可在此报告同一现象再次出现。" };
+    pairs.push(["下一步", ticket.review_required ? "告警已升级，正在等待新告警窗口的复核。" : next[ticket.status] || "等待办理进度同步。"]);
+    if (ticket.site_label) pairs.push(["承接服务站", ticket.site_label]);
+    if (ticket.public_outcome) pairs.push(["核查结论", ticket.public_outcome]);
+    if (ticket.public_summary) pairs.push(["网点对外说明", ticket.public_summary]);
+    if (pairs.length) {
+      const dl = node("dl", null, "public-summary-list");
+      for (const [k, v] of pairs) {
+        const div = node("div", null);
+        div.append(node("dt", k), node("dd", v));
+        dl.append(div);
+      }
+      pub.append(dl);
+    }
+    if (ticket.status === "closed") {
+      const again = node("button", "同一现象再次出现", "button button-secondary");
+      again.type = "button";
+      again.onclick = () => openFeedback(summary.batteries.find(p => p.battery_id === ticket.battery_id), { relatedTicket: ticket.id });
+      pub.append(again);
+    }
     const rows = ticket.history.map(entry => {
       const item = node("li", null);
       const time = node("time", localTime(entry.ts), "hint");
@@ -185,20 +585,27 @@
   }
 
   function updateView() {
-    const tickets = section === "tickets";
-    el("access").hidden = !!summary;
+    const isBatteries = section === "batteries";
+    const isMobility = section === "mobility";
+    const isTickets = section === "tickets";
+    el("access").hidden = accountMode || !!summary;
     el("account").hidden = !summary;
     el("sign-out").hidden = !summary;
+    el("owner-password").hidden = !accountMode || !summary;
     el("owner-nav").hidden = !summary;
     el("detail").hidden = !selected;
     el("overview").hidden = !!selected;
-    el("sync-line").hidden = tickets;
-    el("packs-section").hidden = tickets;
-    el("feedback-fab").hidden = !summary || !!selected || tickets || !currentVehicle;
-    el("back").textContent = tickets ? "返回我的工单" : "返回我的电池";
-    el("page-title").textContent = selected ? "工单详情" : tickets ? "我的工单" : "我的电池";
-    el("nav-batteries").setAttribute("aria-current", !selected && !tickets ? "page" : "false");
-    el("nav-tickets").setAttribute("aria-current", selected || tickets ? "page" : "false");
+    el("sync-line").hidden = isTickets;
+    el("packs-section").hidden = !isBatteries;
+    if (el("mobility-section")) el("mobility-section").hidden = !isMobility;
+    el("tickets-section").hidden = isMobility;
+    if (el("feedback-section")) el("feedback-section").hidden = !isTickets;
+    el("feedback-fab").hidden = !summary || !!selected || isBatteries || !currentVehicle;
+    el("back").textContent = isTickets ? "返回服务与工单" : isMobility ? "返回出行与健康" : "返回我的车况";
+    el("page-title").textContent = selected ? "工单详情" : isTickets ? "服务与工单" : isMobility ? "出行与健康" : "我的车况";
+    el("nav-batteries").setAttribute("aria-current", !selected && isBatteries ? "page" : "false");
+    el("nav-mobility")?.setAttribute("aria-current", !selected && isMobility ? "page" : "false");
+    el("nav-tickets").setAttribute("aria-current", selected || isTickets ? "page" : "false");
   }
 
   function stop() {
@@ -214,11 +621,14 @@
     section = "batteries";
     writing = false;
     uncertain.clear();
+    assistant.reset(true); followupDrafts.clear();
     ownerMobility.clear();
-    currentVehicle=null; feedbackDraft=null; el("feedback-form").reset();el("feedback-form").querySelector(".sub").disabled=false;
-    if(el("feedback-dialog").open)el("feedback-dialog").close();
-    for (const id of ["pack-list", "ticket-list", "retry-list", "timeline", "detail-id", "detail-stage", "detail-battery"]) {
-      el(id).replaceChildren();
+    currentVehicle = null; feedbackDraft = null;
+    el("feedback-form").reset(); el("feedback-form").querySelector(".sub").disabled = false;
+    if (el("feedback-dialog").open) el("feedback-dialog").close();
+    if (el("nickname-dialog")?.open) el("nickname-dialog").close();
+    for (const id of ["pack-list", "mobility-list", "feedback-host", "ticket-list", "retry-list", "timeline", "detail-id", "detail-stage", "detail-battery", "detail-public"]) {
+      el(id)?.replaceChildren();
     }
     el("summary-time").replaceChildren();
     el("summary-time").removeAttribute("datetime");
@@ -241,13 +651,13 @@
     el("refresh").disabled = value;
     window.ui?.busy?.(el("refresh"), value);
     el("nav-batteries").disabled = value;
+    if (el("nav-mobility")) el("nav-mobility").disabled = value;
     el("nav-tickets").disabled = value;
     el("account").querySelectorAll("[data-request-event], [data-ticket-id]").forEach(button => {
       button.disabled = value;
     });
   }
 
-  // Cancel an obsolete read before switching views, submitting or changing account.
   async function request(path, method, success, failure, payload) {
     stop();
     const task = new AbortController();
@@ -255,14 +665,17 @@
     const timeout = setTimeout(() => task.abort(), 10000);
     try {
       const response = await fetch("/api/owner/" + path, {
-        method, headers: {...(accountMode ? {} : { Authorization: "Bearer " + token }),
-          ...(payload ? {"Content-Type":"application/json"} : {})},
+        method, headers: {
+          ...(accountMode ? {} : { Authorization: "Bearer " + token }),
+          ...(payload ? { "Content-Type": "application/json" } : {})
+        },
         body: payload ? JSON.stringify(payload) : undefined, credentials: "same-origin",
         mode: "same-origin", redirect: "error", cache: "no-store", signal: task.signal
       });
       if (!response.ok) {
         const error = new Error("请求未完成");
         error.status = response.status;
+        try { const value = await response.json(); if (typeof value.detail === "string") error.detail = value.detail; } catch {}
         throw error;
       }
       const data = await response.json();
@@ -286,7 +699,7 @@
 
   function validateTicket(ticket) {
     if (!ticket || typeof ticket.id !== "string" || !ticket.id ||
-        typeof ticket.event_id !== "string" || typeof ticket.battery_id !== "string" ||
+        typeof ticket.battery_id !== "string" ||
         !Array.isArray(ticket.history) || !ticket.history.every(entry => entry && typeof entry.status === "string")) {
       throw new Error("工单回执缺失");
     }
@@ -308,7 +721,20 @@
     message("connection-msg");
     updateView();
     if (first) el("page-title").focus();
+    openChatLink();
   }
+
+  function openChatLink() {
+    if (!chatLinkPending) return;
+    const pack = summary?.batteries.find(item => item.battery_id === currentVehicle);
+    if (!pack) return;
+    chatLinkPending = false;
+    if (!el("assistant-dialog").open) assistant.open(pack, null, summary.tickets);
+  }
+  window.addEventListener("hashchange", () => {
+    chatLinkPending = location.hash === "#chat";
+    openChatLink();
+  });
 
   function rememberTicket(ticket) {
     const index = summary.tickets.findIndex(item => item.id === ticket.id);
@@ -316,16 +742,18 @@
     else summary.tickets[index] = ticket;
     const pack = summary.batteries.find(item => item.battery_id === ticket.battery_id && item.event_id === ticket.event_id);
     if (pack) pack.ticket_id = ticket.id;
-    uncertain.delete(ticket.event_id);
+    if (ticket.event_id) uncertain.delete(ticket.event_id);
   }
 
   function openTicket(ticket) {
+    savedScrollY = window.scrollY;
     selected = ticket.id;
     rememberTicket(ticket);
     showTicket(ticket);
     updateView();
+    window.scrollTo(0, 0);
     message("connection-msg");
-    el("page-title").focus();
+    el("page-title").focus({ preventScroll: true });
   }
 
   function refresh() {
@@ -357,16 +785,16 @@
     });
   }
 
-  function rideAction(pack, action, load) {
+  function rideAction(pack, actionName, load) {
     if (writing) return;
     busy(true);
     const last = pack.rides[0];
     void request("batteries/" + encodeURIComponent(pack.battery_id) + "/ride", "POST", trip => {
-      pack.rides = [trip, ...pack.rides.filter(r => r.id !== trip.id)].slice(0,5);
+      pack.rides = [trip, ...pack.rides.filter(r => r.id !== trip.id)].slice(0, 5);
       message("connection-msg");
       showSummary();
     }, error => message("connection-msg", error.status === 409 ? "行程状态已变化，请刷新后重试。" : "未收到行程回执，请先刷新确认进度。"),
-    {action, load, expected_id: last?.id ?? null, version: last?.version ?? 0});
+      { action: actionName, load, expected_id: last?.id ?? null, version: last?.version ?? 0 });
   }
 
   function submit(eventId, battery) {
@@ -376,7 +804,7 @@
     void request("events/" + encodeURIComponent(eventId) + "/request", "POST", data => {
       validateTicket(data);
       if (data.event_id !== eventId || data.battery_id !== battery) throw new Error("回执与申请不一致");
-      window.ui?.showToast?.("核查申请已提交 · "+data.id,"success");
+      toast("核查申请已受理 · " + data.id, "success");
       openTicket(data);
     }, error => {
       if (error.status === 404 || error.status === 409) {
@@ -406,9 +834,19 @@
       el("owner-key").focus();
     });
   });
-  el("sign-out").addEventListener("click", async () => { if (accountMode) { if ((await fetch("/api/logout/owner", {method:"POST"})).ok) location.reload(); return; } signOut(); el("owner-key").focus(); });
+  el("sign-out").addEventListener("click", async () => {
+    if (accountMode) {
+      if ((await fetch("/api/logout/owner", { method: "POST" })).ok) {
+        accountChannel?.postMessage("logout");
+        assistant.reset(true); location.reload();
+      }
+      return;
+    }
+    signOut(); el("owner-key").focus();
+  });
+  if (accountMode) window.ui?.bindPasswordDialog?.(el("owner-password"), "owner");
   el("refresh").addEventListener("click", refresh);
-  function showSection(next) {
+  function showSection(next, restoreScroll = false) {
     if (writing || !summary) return;
     stop();
     selected = null;
@@ -417,12 +855,13 @@
     else message("connection-msg", "网络已断开，当前显示上次成功同步的记录。");
     showSummary();
     updateView();
-    window.scrollTo(0, 0);
+    window.scrollTo(0, restoreScroll ? savedScrollY : 0);
     el("page-title").focus({ preventScroll: true });
     refresh();
   }
-  el("back").addEventListener("click", () => showSection(section));
+  el("back").addEventListener("click", () => showSection(section, true));
   el("nav-batteries").addEventListener("click", () => showSection("batteries"));
+  el("nav-mobility")?.addEventListener("click", () => showSection("mobility"));
   el("nav-tickets").addEventListener("click", () => showSection("tickets"));
   el("all-tickets").addEventListener("click", () => showSection("tickets"));
   el("account").addEventListener("click", event => {
@@ -446,6 +885,15 @@
     if (summary) message("connection-msg", "网络已断开，当前显示上次成功同步的记录。");
   });
   window.addEventListener("online", () => { if (summary) refresh(); });
-  if (accountMode) refresh();
-  window.addEventListener("pagehide", () => signOut());
+  el("owner-entry").hidden = stylesLoaded;
+  document.querySelector(".owner-app").hidden = false;
+  if (accountMode) {
+    el("access").hidden = true;
+    refresh();
+  }
+  if (accountChannel) accountChannel.onmessage = event => {
+    if (event.data === "logout") { assistant.reset(true); location.reload(); }
+  };
+  window.addEventListener("pagehide", () => { if (!accountMode) signOut(); });
+  window.addEventListener("pageshow", event => { if (accountMode && event.persisted) location.reload(); });
 })();

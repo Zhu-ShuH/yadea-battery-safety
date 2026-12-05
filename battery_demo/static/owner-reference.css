@@ -2,7 +2,7 @@
  * 曾经在这里另起一套蓝灰令牌覆盖 owner.css，是跨端色不一致的来源之一。
  * 现在全部改用 tokens.css 的共享令牌，本文件不再声明颜色变量。 */
 body.owner-page{background:var(--surface-outside)}
-.owner-page .owner-app,.owner-page .owner-wrap{background:var(--surface-2)}.owner-page .mast-row{background:var(--surface);padding:14px 18px}.owner-mast .mast-brand{color:var(--ink);text-decoration:none}.owner-page .mast-action{color:var(--muted)}.owner-page .owner-section{margin:0}.owner-page #owner-main{padding:0 0 72px}.owner-page .page-toolbar,.owner-page #sync-line{padding-inline:18px}.owner-page .page-toolbar{margin:0;padding-top:8px}.owner-page .page-toolbar h1{font-size:16px!important}.owner-page #packs-title{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+.owner-page .owner-app,.owner-page .owner-wrap{background:var(--surface-2)}.owner-page .mast-row{background:transparent;padding:10px 14px}.owner-mast .mast-brand{color:var(--ink);text-decoration:none}.owner-page .mast-action{color:var(--muted)}.owner-page .owner-section{margin:0}.owner-page #owner-main{padding:0 0 116px}.owner-page .page-toolbar,.owner-page #sync-line{padding-inline:18px}.owner-page .page-toolbar{margin:0;padding-top:10px}.owner-page .page-toolbar h1{font-size:16px!important}.owner-page #packs-title{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
 @scope (.reference-view) {
 .hero .row{display:flex;align-items:center;gap:11px}
 .dot{width:13px;height:13px;border-radius:50%;flex:none}
@@ -11,11 +11,11 @@ body.owner-page{background:var(--surface-outside)}
 .advice{margin-top:14px;border-radius:12px;padding:12px 13px;background:var(--surface-2)}
 .advice .t{font-size:14.5px;line-height:1.6}
 .advice .d{font-size:12px;color:var(--quiet);margin-top:6px}
-.kpis{display:grid;grid-template-columns:1fr 1fr 1fr;gap:9px;background:var(--surface);padding:14px 18px;border-bottom:8px solid var(--surface-2)}
-.kpis .k{background:var(--surface-2);border-radius:12px;padding:11px 10px}
+.kpis{display:grid;grid-template-columns:1fr 1fr 1fr;gap:7px;background:var(--surface);padding:12px 14px;border-bottom:8px solid var(--surface-2)}
+.kpis .k{background:var(--surface-2);border-radius:12px;padding:10px 8px;min-width:0}
 .kpis .k .l{font-size:11.5px;color:var(--quiet)}
-.kpis .k .v{font-size:21px;font-weight:600;font-family:var(--mono);margin-top:3px;line-height:1.2}
-.kpis .k .v small{font-size:12px;font-weight:400;font-family:inherit}
+.kpis .k .v{font-size:clamp(16px,4.3vw,19.5px);font-weight:650;font-family:var(--mono);margin-top:3px;line-height:1.22;white-space:nowrap}
+.kpis .k .v small{font-size:11.5px;font-weight:500;font-family:var(--font-sans);margin-left:1px}
 .kpis .k .s{font-size:11px;color:var(--quiet);margin-top:5px}
 .bar{height:4px;border-radius:2px;background:var(--line-soft);overflow:hidden;margin-top:7px}
 .bar i{display:block;height:100%;border-radius:2px}
@@ -62,7 +62,17 @@ details .c{padding:0 18px 16px;font-size:13px;color:var(--muted);line-height:1.8
 
 section{background:var(--surface);padding:18px;border-bottom:8px solid var(--surface-2)}.kpis .v{overflow-wrap:anywhere}.veh{flex-wrap:wrap}.veh button{min-width:85px}.veh button:focus-visible,.btnp:focus-visible{outline:2px solid var(--accent)}
 }
-.reference-view{background:var(--surface);color:var(--ink)}.reference-view h1,.reference-view h2,.reference-view p{margin:0}.reference-view .kpis .v{font-size:20px}.reference-view .kpis .l{font-size:12px}.reference-view .mob-section{background:var(--surface);color:var(--ink);padding:14px;border-bottom:1px solid var(--line)}.reference-view .owner-mobility{padding:14px}.reference-view .ticket-actions{padding:0 18px 12px}.owner-page #tickets-section{padding:18px;background:var(--surface)}.reference-view .veh .on{font-weight:600}
+.reference-view{background:var(--surface);color:var(--ink)}.reference-view h1,.reference-view h2,.reference-view p{margin:0}.reference-view .kpis .v{font-size:clamp(16px,4.3vw,19.5px);white-space:nowrap}.reference-view .kpis .l{font-size:12px}.reference-view .mob-section{background:var(--surface);color:var(--ink);padding:14px;border-bottom:1px solid var(--line)}.reference-view .owner-mobility{padding:14px}.reference-view .ticket-actions{padding:0 18px 12px}.owner-page #tickets-section{padding:18px;background:var(--surface)}.reference-view .veh .on{font-weight:600}
 .feedback-dialog{max-width:430px;width:100%;border:0;border-radius:18px 18px 0 0;padding:18px;margin:auto auto 0;max-height:88dvh;color:var(--ink);background:var(--surface)}.feedback-dialog::backdrop{background:var(--overlay)}.feedback-dialog h2{font-size:18px}.feedback-dialog label,.feedback-dialog legend{font-size:13px}.feedback-dialog fieldset{border:0;padding:0;margin:14px 0}.feedback-dialog .chip{display:inline-block;margin:3px;border:1px solid var(--line-strong);border-radius:9px;padding:6px 8px}.feedback-dialog .chip:has(:checked){background:var(--accent-soft);border-color:var(--accent)}.feedback-dialog .chip input{width:12px}.feedback-dialog textarea,.feedback-dialog input[type=tel]{width:100%;margin-block:6px 12px;padding:10px;border:1px solid var(--line-strong);border-radius:8px;font:inherit;background:var(--surface);color:var(--ink)}.feedback-dialog textarea{min-height:80px}.feedback-dialog .sub,.feedback-fab{border:0;color:var(--on-accent);background:var(--accent-solid);cursor:pointer}.feedback-dialog .sub{width:100%;border-radius:10px;padding:12px}.feedback-fab{position:fixed;bottom:84px;right:max(12px,calc(50% - 200px));width:44px;height:44px;z-index:6;border-radius:50%;font-size:20px}.feedback-dialog .dialog-head{display:flex;justify-content:space-between;align-items:center}.feedback-dialog p{font-size:13px;margin:8px 0}.owner-page .fbitem{overflow-wrap:anywhere}
 @media(min-width:480px){.owner-page .owner-app{margin:18px auto;border-radius:18px;overflow:hidden;box-shadow:var(--shadow-2)}}
 .aging-details{border-bottom:8px solid var(--surface-2)}.aging-details p{margin:0 0 8px}.aging-measurements{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}.aging-measurements th,.aging-measurements td{padding:5px;text-align:right;border-bottom:1px solid var(--line-soft)}.aging-measurements th:first-child,.aging-measurements td:first-child{text-align:left}
+.hero-actions{margin-top:14px;display:flex;gap:8px;flex-wrap:wrap}.hero-actions .button{flex:1;justify-content:center}
+.tips-sec{background:var(--surface);padding:14px 18px;border-bottom:8px solid var(--surface-2)}.tips-list{margin:6px 0 0;padding-left:18px;font-size:13px;color:var(--muted);line-height:1.7;display:grid;gap:4px}
+.ride-safety-warn{margin:6px 0 10px;padding:9px 11px;border-radius:var(--r-sm);background:var(--danger-bg);border:1px solid var(--danger-line);color:var(--danger);font-size:12.5px;line-height:1.6}
+.fb-unread-badge{display:inline-block;padding:1px 7px;border-radius:999px;background:var(--danger);color:var(--on-accent);font-size:11px;font-weight:600;vertical-align:middle}
+.fbfollow{margin-top:6px;background:var(--surface-2);border-radius:8px;padding:7px 10px;font-size:12.5px;line-height:1.6;color:var(--ink)}
+.fb-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.fb-actions .button{min-height:36px;padding:6px 11px;font-size:12.5px}
+@media (pointer: coarse){.fb-actions .button{min-height:44px;padding:8px 13px}}
+.fb-followup-form{display:flex;gap:6px;margin-top:8px}.fb-followup-form input{flex:1;min-width:0;padding:7px 9px;border:1px solid var(--line-strong);border-radius:var(--r-xs);background:var(--surface);color:var(--ink);font:inherit;font-size:12.5px}
+.public-summary-list{margin:12px 0;padding:10px 12px;border-radius:var(--r-sm);background:var(--surface-2);border:1px solid var(--line);display:grid;gap:8px}
+.public-summary-list div{display:grid;gap:2px}.public-summary-list dt{font-size:11.5px;color:var(--quiet)}.public-summary-list dd{margin:0;font-size:13.5px;color:var(--ink);line-height:1.5}

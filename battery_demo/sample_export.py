@@ -20,6 +20,7 @@ import hashlib
 import io
 import json
 import platform
+import re
 import subprocess
 import sys
 from datetime import datetime, timedelta, timezone
@@ -27,7 +28,7 @@ from importlib.resources import files as package_files
 from pathlib import Path
 
 from . import engine
-from .evaluation import compare
+from .evaluation import compare, scenario_labels
 
 SAMPLE_SCENARIOS = ("anomaly", "normal", "gap", "spike")
 HORIZON_SECONDS = 120
@@ -213,7 +214,7 @@ def _truth(seed, rule_version):
     scenarios = {}
     for scenario in ("fleet", "anomaly", "gap"):
         labels = {}
-        for battery_id, label in engine.truth(scenario, seed).items():
+        for battery_id, label in scenario_labels(scenario, seed).items():
             labels[battery_id] = {
                 "onset_seq": label["onset_seq"],
                 "severe_seq": label["severe_seq"],
@@ -434,8 +435,11 @@ def _manifest_problems(directory, manifest):
     ]
     problems = [f"manifest  与当前引擎输出不一致的字段：{'、'.join(differences)}"] if differences else []
     commit = generator.get("commit")
-    if commit and not _git("rev-parse", "--verify", "--quiet", f"{commit}^{{commit}}") and _git("rev-parse", "HEAD"):
-        problems.append(f"manifest  记录的生成提交 {commit[:12]} 在本仓库中找不到")
+    if commit is not None:
+        if not isinstance(commit, str) or not re.fullmatch(r"(?:[a-fA-F0-9]{40}|[a-fA-F0-9]{64})", commit) or not commit.strip("0"):
+            problems.append("manifest  生成提交不是有效的 Git 对象 ID")
+        elif _git("rev-parse", "--is-inside-work-tree") == "true" and _git("cat-file", "-t", commit) != "commit":
+            problems.append(f"manifest  记录的生成提交 {commit[:12]} 在本仓库中找不到")
     return problems
 
 

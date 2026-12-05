@@ -65,3 +65,19 @@ def test_full_blind_pass_over_one_exported_holdout_run(tmp_path, monkeypatch):
     logistic = report["models"]["logistic_shadow"]
     assert logistic["false_positive"] == 0, "留出池盲测不应出现误报"
     assert logistic["true_positive"] + logistic["false_negative"] == len(positives)
+
+
+def test_observe_run_lag_order_matches_prediction_pipeline(tmp_path):
+    """Ensure history[0] maps to l2 (oldest), history[2] to l0 (newest), and delta == l0 - l2."""
+    row = {item["scenario_id"]: item for item in ext.scenario_rows()}["oat-hold1"]
+    ext.export_run(row, tmp_path)
+    obs, _ = bt._observe_run(tmp_path / row["scenario_id"])
+    avail = [item for item in obs if item["prediction_status"] == "available"]
+    assert avail
+    for item in avail:
+        assert item["d_temp_c"] == pytest.approx(round(item["temp_c_l0"] - item["temp_c_l2"], 3))
+        assert item["d_slope_cmin"] == pytest.approx(round(item["slope_cmin_l0"] - item["slope_cmin_l2"], 3))
+        assert item["d_spread_mv"] == pytest.approx(round(item["spread_mv_l0"] - item["spread_mv_l2"], 3))
+    # Verify latest positive window sees rising spread at l0 (not inverted into l2)
+    last_avail = avail[-1]
+    assert last_avail["spread_mv_l0"] >= last_avail["spread_mv_l2"]

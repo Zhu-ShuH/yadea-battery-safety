@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>通义千问 · 电池小助理</title><link rel="stylesheet" href="/static/tokens.css"><link rel="stylesheet" href="/static/ui.css"><link rel="stylesheet" href="/static/platform.css"><script defer src="/static/qwen.js"></script></head>
+<body><header><a class="brand" href="/console">电安卫士 · 管理后台</a></header>
+<main class="login"><form autocomplete="off"><h1>电池小助理 · 通义千问</h1>
+<p role="status" aria-live="polite">正在读取连接状态…</p>
+<label>百炼密钥地域<select name="region"><option value="beijing">北京</option><option value="singapore">新加坡</option><option value="us">美国（弗吉尼亚）</option></select></label>
+<label>文字与图片共用模型<input name="model" value="qwen3-vl-plus" required></label>
+<label>百炼 API Key<input name="key" type="password" autocomplete="off" required maxlength="512"></label>
+<p>连接时会向百炼发送一张测试数字图，按账号价格计费。密钥仅保存在本次服务进程中。</p>
+<button type="submit">测试并启用</button><button type="button" id="disconnect" hidden>断开连接</button>
+<a href="/owner#chat">打开车主聊天</a></form></main></body></html>

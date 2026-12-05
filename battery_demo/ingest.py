@@ -22,6 +22,8 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from statistics import median
 
+from . import xlsx_reader
+
 SCHEMA = "battery.import.preview.v1"
 REQUIRED = ("ts", "battery_id", "soc", "pack_voltage", "current", "temperature")
 OPTIONAL = ("mode", "cell_voltage")
@@ -287,13 +289,31 @@ def _records(reader):
         yield done + 1, row
 
 
-def _load(path, mapping, units=None):
-    """Return (frames, rejected, facts). Every frame keeps the line its record starts on."""
+def _read_source_rows(path, sheet=None):
+    """Return (columns, [(source_row, row_dict), ...], encoding, line_count, sheet_name, sheets)."""
+    path = Path(path)
+    suffix = path.suffix.lower()
+    if suffix in {".xls", ".xlsm"}:
+        raise IngestError("暂不支持旧版 Excel（.xls/.xlsm），请另存为 .xlsx 或 CSV")
+    if suffix == ".xlsx":
+        try:
+            headers, records, sheet_name, sheet_names = xlsx_reader.read_xlsx(path, sheet=sheet)
+        except (ValueError, KeyError, OSError) as error:
+            raise IngestError(f"无法读取 Excel 文件（{error}），请确认是有效的 .xlsx 或另存为 CSV") from None
+        line_count = records[-1][0] if records else 1
+        return headers, records, "xlsx", line_count, sheet_name, sheet_names
     text, encoding = _read_text(path)
     reader = csv.DictReader(io.StringIO(text, newline=""))
     if not reader.fieldnames:
         raise IngestError("文件没有表头行")
-    fields, unmapped, conflicts = map_columns(reader.fieldnames, mapping)
+    rows = list(_records(reader))
+    return list(reader.fieldnames), rows, encoding, reader.line_num, None, []
+
+
+def _load(path, mapping, units=None, sheet=None):
+    """Return (frames, rejected, facts). Every frame keeps the line its record starts on."""
+    columns, source_rows, encoding, line_count, sheet_name, sheet_names = _read_source_rows(path, sheet=sheet)
+    fields, unmapped, conflicts = map_columns(columns, mapping)
     factors, unit_report, unconfirmed = _units(fields, units)
     groups = {
         "temperature": sorted(
@@ -310,7 +330,7 @@ def _load(path, mapping, units=None):
 
     frames, rejected, seen = [], [], set()
     naive_count, coverage, records = 0, Counter(), 0
-    for number, reader_row in _records(reader):
+    for number, reader_row in source_rows:
         records += 1
         reasons = []
         moment, naive = _parse_time(get("ts"))
@@ -373,12 +393,14 @@ def _load(path, mapping, units=None):
         )
     facts = {
         "encoding": encoding,
-        "columns": list(reader.fieldnames),
+        "columns": columns,
+        "sheet_name": sheet_name,
+        "sheets": sheet_names,
         "fields": fields,
         "unmapped": unmapped,
         "conflicts": conflicts,
         "records": records,
-        "lines": reader.line_num,
+        "lines": line_count,
         "naive_timestamps": naive_count,
         "coverage": coverage,
         "groups": groups,
@@ -438,12 +460,10 @@ def _quality(frames, rejected, facts):
     }
 
 
-def preview(path, mapping=None, source=None, units=None):
+def preview(path, mapping=None, source=None, units=None, sheet=None):
     """Describe one source file. Frames are available through load_frames()."""
     path = Path(path)
-    if path.suffix.lower() in {".xlsx", ".xls", ".xlsm"}:
-        raise IngestError("暂不支持 Excel，请先另存为 CSV；保留工作表引用的导入在待办清单中")
-    frames, rejected, facts = _load(path, mapping, units)
+    frames, rejected, facts = _load(path, mapping, units, sheet=sheet)
     missing = [
         field for field in REQUIRED
         if not any(name == field or name.startswith(field + "_") for name in facts["fields"])
@@ -467,17 +487,21 @@ def preview(path, mapping=None, source=None, units=None):
         "unverified_source" if "source_unverified" in reasons else ("needs_attention" if reasons else "ready")
     )
     data = path.read_bytes()
+    file_meta = {
+        "name": path.name,
+        "bytes": len(data),
+        "sha256": hashlib.sha256(data).hexdigest(),
+        "encoding": facts["encoding"],
+        "columns": facts["columns"],
+    }
+    if facts["sheet_name"] is not None:
+        file_meta["sheet_name"] = facts["sheet_name"]
+        file_meta["sheets"] = facts["sheets"]
     return {
         "schema_version": SCHEMA,
         "status": status,
         "status_reasons": reasons,
-        "file": {
-            "name": path.name,
-            "bytes": len(data),
-            "sha256": hashlib.sha256(data).hexdigest(),
-            "encoding": facts["encoding"],
-            "columns": facts["columns"],
-        },
+        "file": file_meta,
         "source": source,
         "mapping": facts["fields"],
         "units": facts["units"],
@@ -489,30 +513,32 @@ def preview(path, mapping=None, source=None, units=None):
     }
 
 
-def load_frames(path, mapping=None, units=None):
+def load_frames(path, mapping=None, units=None, sheet=None):
     """Return normalized frames for an accepted file; each keeps the line its record starts on."""
-    frames, _, _ = _load(Path(path), mapping, units)
+    frames, _, _ = _load(Path(path), mapping, units, sheet=sheet)
     return frames
 
 
-def spot_check(path, mapping=None, count=SPOT_CHECK_ROWS, units=None):
+def spot_check(path, mapping=None, count=SPOT_CHECK_ROWS, units=None, sheet=None):
     """Return raw and normalized values for evenly spaced accepted rows.
 
     Fewer than ten accepted rows are checked in full.
     """
     path = Path(path)
-    frames = load_frames(path, mapping, units)
+    frames = load_frames(path, mapping, units, sheet=sheet)
     if len(frames) > count:
         step = len(frames) / count
         frames = [frames[min(int(index * step), len(frames) - 1)] for index in range(count)]
     wanted = {frame["source_row"] for frame in frames}
-    rows = {}
-    reader = csv.DictReader(io.StringIO(_read_text(path)[0], newline=""))
-    for number, row in _records(reader):
-        if number in wanted:
-            rows[number] = row
+    _, source_rows, _, _, sheet_name, _ = _read_source_rows(path, sheet=sheet)
+    rows = {number: row for number, row in source_rows if number in wanted}
     return [
-        {"source_row": frame["source_row"], "raw": rows.get(frame["source_row"]), "normalized": frame}
+        {
+            "source_row": frame["source_row"],
+            **({"sheet_name": sheet_name} if sheet_name is not None else {}),
+            "raw": rows.get(frame["source_row"]),
+            "normalized": frame,
+        }
         for frame in frames
     ]
 

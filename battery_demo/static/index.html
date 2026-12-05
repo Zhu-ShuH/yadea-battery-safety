@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="page-type" content="software">
   <meta name="site-kind" content="software">
-  <meta name="theme-color" content="#eef3f1">
-  <meta name="description" content="用 G15 仿真遥测演示电池风险研判、售后核查、批次分析和研发整改。">
+  <meta name="theme-color" content="#f1f5f9">
+  <meta name="description" content="用 G15 仿真遥测演示电池风险研判、售后核查、批次分析、数据导入和研发整改。">
   <title>电安卫士 · 电池安全实时监测平台</title>
   <script src="/static/theme.js"></script>
   <link rel="stylesheet" href="/static/tokens.css">
@@ -16,29 +16,42 @@
   <script defer src="/static/prediction.js"></script>
   <link rel="stylesheet" href="/static/staff-board.css">
   <script defer src="/static/ui.js"></script>
+  <script defer src="/static/import-workbench.js"></script>
+  <script defer src="/static/research-ui.js"></script>
   <script defer src="/static/staff-board.js"></script>
   <script defer src="/static/app.js"></script>
   <script defer src="/static/model.js"></script>
 </head>
-<body>
+<body class="console-page">
   <a class="skip-link" href="#workspace">跳转到工作区</a>
   <div class="app-shell">
     <div class="main-shell">
       <header class="topbar">
-        <a class="brand" href="/platform"><strong>电安卫士</strong><small>电池安全 AI 风险预警平台</small></a>
+        <a class="brand" href="/platform"><span class="brand-badge" aria-hidden="true"><span></span></span><span class="brand-copy"><strong>电安卫士</strong><small>工业电池安全监测看板</small></span></a>
         <span id="staff-ticker" class="staff-ticker"></span>
-        <span class="board-pill">本地仿真 · 1 Hz</span>
-        <div class="staff-switch"><button id="desk-internal">内部视图</button><a href="/owner">车主端</a><button id="desk-feedback" hidden>反馈中心</button></div>
-        <span class="board-pill" id="crumb-view">工作台</span><button id="staff-logout" class="button button-secondary" type="button" hidden>退出员工会话</button><button id="model-setup" class="button button-secondary" type="button" hidden>模型接入</button>
+        <span class="board-pill is-live" id="source-pill"><span class="live-beacon" aria-hidden="true"></span><span>本地仿真 · 1 Hz</span></span>
+        <div class="staff-switch" id="staff-switch">
+          <button id="desk-internal" type="button" hidden>业务工作台</button>
+          <button id="desk-feedback" type="button" hidden>反馈中心</button>
+          <button id="desk-import" type="button" hidden>数据导入</button>
+          <a id="desk-owner-link" href="/owner">车主端</a>
+        </div>
+        <span class="board-pill" id="crumb-view">工作台</span>
+        <button id="staff-password" class="button button-secondary" type="button" hidden>修改密码</button>
+        <button id="staff-logout" class="button button-secondary" type="button" hidden>退出员工会话</button>
+        <button id="model-setup" class="button button-secondary" type="button" hidden>模型接入</button>
         <button class="theme-switch" type="button" data-theme-switch><svg data-icon="system" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z"/></svg><svg data-icon="light" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2.4M12 19.6V22M4.2 4.2l1.7 1.7M18.1 18.1l1.7 1.7M2 12h2.4M19.6 12H22M4.2 19.8l1.7-1.7M18.1 5.9l1.7-1.7"/></svg><svg data-icon="dark" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.8A8.8 8.8 0 0 1 9.2 3.5a8.8 8.8 0 1 0 11.3 11.3Z"/></svg></button>
       </header>
-      <div class="nav-block" hidden>        <nav class="nav-list" id="role-nav" aria-label="业务工作区">
+      <div class="nav-block" hidden>
+        <nav class="nav-list" id="role-nav" aria-label="业务工作区">
           <a href="#user" data-view="user" aria-current="page"><span class="nav-icon icon-vehicle" aria-hidden="true"></span><span>用户端</span></a>
           <a href="#analysis" data-view="analysis"><span class="nav-icon icon-analysis" aria-hidden="true"></span><span>智能分析端</span></a>
           <a href="#service" data-view="service"><span class="nav-icon icon-service" aria-hidden="true"></span><span>售后服务端</span></a>
           <a href="#quality" data-view="quality"><span class="nav-icon icon-quality" aria-hidden="true"></span><span>企业质量端</span></a>
           <a href="#engineering" data-view="engineering"><span class="nav-icon icon-engineering" aria-hidden="true"></span><span>研发制造端</span></a>
-        </nav></div>
+          <a href="#admin" data-view="admin"><span class="nav-icon icon-engineering" aria-hidden="true"></span><span>平台运维</span></a>
+        </nav>
+      </div>
       <main id="workspace" class="workspace" tabindex="-1">
         <section id="staff-access" class="panel staff-access" aria-labelledby="staff-access-title" hidden>
           <h1 id="staff-access-title">员工登录</h1>
@@ -70,6 +83,7 @@
               <span id="replay-state" class="replay-state"><span aria-hidden="true"></span><span>正在连接</span></span>
               <progress id="progress" value="0" max="1" aria-label="仿真回放进度"></progress>
               <output id="replay-clock" class="replay-clock" aria-label="回放时间">00:00 / --:--</output>
+              <span class="kbd-hint" aria-hidden="true"><kbd>Space</kbd> 播/停 · <kbd>/</kbd> 搜索</span>
             </div>
           </div>
         </section>
@@ -84,14 +98,31 @@
         <div id="staff-board">
           <aside id="asset-column" class="board-card" hidden>
             <h2>资产清单 <small id="asset-count"></small></h2>
-            <div class="asset-filters"><input id="asset-search" aria-label="搜索电池、批次或型号" placeholder="搜索电池 ID / 批次 / 型号">
-            <select id="asset-level" aria-label="风险等级"><option value="">全部风险等级</option><option value="red">红色预警</option><option value="yellow">黄色预警</option><option value="normal">无活动预警</option><option value="unknown">数据不足</option></select></div>
-            <div id="asset-list"></div></aside>
+            <div class="asset-filters">
+              <select id="replay-switcher" aria-label="切换回放数据源" hidden></select>
+              <input id="asset-search" aria-label="搜索电池、批次或型号" placeholder="搜索电池 ID / 批次 / 型号">
+              <select id="asset-level" aria-label="风险等级"><option value="">全部风险等级</option><option value="red">红色预警</option><option value="flagged">预测达复核阈值</option><option value="yellow">黄色预警</option><option value="normal">无活动预警</option><option value="unknown">数据不足</option></select>
+            </div>
+            <div id="asset-list"></div>
+          </aside>
           <div id="telemetry-column" hidden></div>
-          <div id="work-column"><div id="assessment-summary" hidden></div>
-        <div id="view-content" class="view-content" aria-labelledby="view-title">
-          <div class="empty-state initial-state"><div class="empty-mark" aria-hidden="true"></div><h2>正在读取仿真数据</h2></div>
-        </div>
+          <div id="work-column">
+            <div id="assessment-summary" hidden></div>
+            <div id="view-content" class="view-content" aria-labelledby="view-title">
+              <div class="empty-state initial-state skeleton-shell" aria-busy="true" aria-label="正在读取仿真数据">
+                <div class="skeleton-kpis">
+                  <div class="skeleton-block"></div>
+                  <div class="skeleton-block"></div>
+                  <div class="skeleton-block"></div>
+                  <div class="skeleton-block"></div>
+                </div>
+                <div class="skeleton-cards">
+                  <div class="skeleton-block skeleton-tall"></div>
+                  <div class="skeleton-block skeleton-tall"></div>
+                </div>
+                <p class="skeleton-caption">正在连接遥测仿真引擎…</p>
+              </div>
+            </div>
           </div>
         </div>
         <div class="toast-stack" id="toast" aria-live="polite"></div>

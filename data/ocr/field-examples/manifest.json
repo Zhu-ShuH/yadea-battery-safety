@@ -1,0 +1,55 @@
+{
+  "purpose": "实拍充电器铭牌字段的开发与错误分析",
+  "annotation_method": "逐张目视阅读本目录内的图像，人工记录可读数字、单位、条件和对应区域。box_px 使用所交付图像左上起算的 [left, top, right, bottom] 整数像素；斜拍与密排文字以包含完整字段的区域标记。",
+  "applicability": "两张分别来自相机电池和 AA/AAA 可充电电池充电器，用于输入／输出分栏、量纲、小数点及多工况参数的同类迁移检查。电动自行车充电器的独立留出统计另行采样。",
+  "images": [
+    {
+      "file": "canon-cb-2lh.jpg",
+      "category": "charger",
+      "object_group": "canon-cb-2lh-2017",
+      "split": "development",
+      "title": "Canon Battery Charger CB-2LH.jpg",
+      "author": "Wiki.cullin",
+      "license": "CC0 1.0 Universal",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "source": "https://commons.wikimedia.org/wiki/File:Canon_Battery_Charger_CB-2LH.jpg",
+      "asset_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/9/98/Canon_Battery_Charger_CB-2LH.jpg/1280px-Canon_Battery_Charger_CB-2LH.jpg",
+      "modification": "采用 Wikimedia 生成的 1280 像素宽版本。下载后的图像字节保持原样。",
+      "size_px": [1280, 1707],
+      "sha256": "d663945cf5d3bada59bbddbd0097c046b6d4fd2625ae1a57b79d7f9cc69a1962",
+      "fields": [
+        {"key": "model", "value": "CB-2LH", "box_px": [608, 625, 748, 677]},
+        {"key": "input_voltage", "value": [100, 240], "unit": "V", "qualifier": "range", "box_px": [385, 665, 562, 718]},
+        {"key": "input_frequency", "value": [50, 60], "unit": "Hz", "qualifier": "50/60Hz", "box_px": [556, 680, 700, 735]},
+        {"key": "input_current", "value": 0.09, "unit": "A", "qualifier": "at 100 V", "box_px": [377, 808, 553, 856]},
+        {"key": "input_current", "value": 0.06, "unit": "A", "qualifier": "at 240 V", "box_px": [550, 826, 750, 884]},
+        {"key": "output_voltage", "value": 4.2, "unit": "V", "qualifier": "DC", "box_px": [408, 748, 551, 803]},
+        {"key": "output_current", "value": 0.7, "unit": "A", "box_px": [548, 758, 635, 806]}
+      ]
+    },
+    {
+      "file": "seven-life-aa-aaa.png",
+      "category": "charger",
+      "object_group": "seven-life-sl-charge-aa-aaa-2023",
+      "split": "development",
+      "title": "1.5V Lithium Battery Charger and Cable Back Picture.png",
+      "author": "TealComet",
+      "license": "CC BY-SA 4.0 International",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "source": "https://commons.wikimedia.org/wiki/File:1.5V_Lithium_Battery_Charger_and_Cable_Back_Picture.png",
+      "asset_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/7/76/1.5V_Lithium_Battery_Charger_and_Cable_Back_Picture.png/1280px-1.5V_Lithium_Battery_Charger_and_Cable_Back_Picture.png",
+      "modification": "采用 Wikimedia 生成的 1280 像素宽版本。下载后的图像字节保持原样，所交付图片沿用原许可。",
+      "size_px": [1280, 651],
+      "sha256": "ce8b5d0248b9a6419c343f67cc946dffc7dec161f936573d0fd2a79548d97066",
+      "fields": [
+        {"key": "model", "value": "SL-CHARGE-AA-AAA", "box_px": [209, 187, 368, 210]},
+        {"key": "input_voltage", "value": 5, "unit": "V", "qualifier": "DC", "box_px": [209, 207, 250, 228]},
+        {"key": "input_current", "value": 1, "unit": "A", "box_px": [254, 207, 280, 228]},
+        {"key": "output_voltage", "value": 1.5, "unit": "V", "qualifier": "DC, AA", "box_px": [209, 227, 263, 250]},
+        {"key": "output_current", "value": 1000, "unit": "mA", "qualifier": "AA, max", "box_px": [261, 227, 371, 250]},
+        {"key": "output_voltage", "value": 1.5, "unit": "V", "qualifier": "DC, AAA", "box_px": [207, 248, 262, 270]},
+        {"key": "output_current", "value": 500, "unit": "mA", "qualifier": "AAA, max", "box_px": [260, 248, 372, 270]}
+      ]
+    }
+  ]
+}

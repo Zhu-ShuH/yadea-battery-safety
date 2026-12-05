@@ -139,8 +139,8 @@ progress::-moz-progress-bar { background: var(--accent-bright); }
 .metric + .metric { padding-left: 15px; border-left: 1px solid var(--line-soft); }
 .metric dt { font-size: 12px; color: var(--muted); font-weight: 650; }
 .metric dd { margin-top: 4px; font-size: clamp(17px, 2.55vw, 32px); font-family: var(--mono); color: var(--ink-strong); font-weight: 700; letter-spacing: var(--tracking-display); line-height: 1.12; font-variant-numeric: tabular-nums; }
-.metric dd small { margin-left: 4px; font: 700 11px "Segoe UI", "Microsoft YaHei", sans-serif; letter-spacing: 0; color: var(--quiet); }
-.metric dd .text-value { font: 700 clamp(15px, 1.6vw, 24px) "Segoe UI", "Microsoft YaHei", sans-serif; letter-spacing: var(--tracking-heading); }
+.metric dd small { margin-left: 4px; font: 700 12px var(--font-sans); letter-spacing: var(--tracking-micro); color: var(--quiet); }
+.metric dd .text-value { font: 700 clamp(15px, 1.6vw, 24px) var(--font-sans); letter-spacing: var(--tracking-heading); }
 .chart-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
 .chart-top h3 { font-size: 13px; font-weight: 700; }
 .chart-legend { display: flex; flex-wrap: wrap; gap: 6px 13px; color: var(--muted); font-size: 11px; }

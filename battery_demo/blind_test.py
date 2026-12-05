@@ -112,7 +112,9 @@ def _observe_run(run_dir):
         if not charge_frames:
             continue
         last = max(charge_frames, key=lambda frame: int(frame["seq"]))
-        values = [float(history[lag][WINDOW_COLUMNS[measure]]) for lag in (2, 1, 0) for measure in MEASURES]
+        # history is chronological: history[0] is oldest (l2), history[1] is l1, history[2] is newest (l0),
+        # matching prediction.py and tools/p1_prospective_data.py.
+        values = [float(history[lag][WINDOW_COLUMNS[measure]]) for lag in (0, 1, 2) for measure in MEASURES]
         values += [round(float(history[2][WINDOW_COLUMNS[measure]])
                          - float(history[0][WINDOW_COLUMNS[measure]]), 3) for measure in MEASURES]
         values += [float(last["soc_pct"]), float(last["current_a"])]

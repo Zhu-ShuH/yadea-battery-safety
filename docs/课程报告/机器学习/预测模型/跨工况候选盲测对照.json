@@ -1,0 +1,284 @@
+{
+  "training_scope": {
+    "original_train_windows": 1569,
+    "original_cal_windows": 450,
+    "extended_tuning_runs": 31,
+    "extended_tuning_windows": 213,
+    "holdout_seeds_excluded": true,
+    "holdout_overlap_count": 0
+  },
+  "prospective_8_roots": {
+    "windows": 1788,
+    "positives": 96,
+    "baseline": {
+      "logistic_shadow": {
+        "model_id": "p1-logit-v2",
+        "threshold": 0.9875031491475961,
+        "positives": 96,
+        "negatives": 1692,
+        "true_positive": 93,
+        "false_positive": 0,
+        "false_negative": 3,
+        "true_negative": 1692,
+        "precision": 1.0,
+        "recall": 0.96875,
+        "f1": 0.9841269841269841
+      },
+      "linear_ols": {
+        "model_id": "p1-ols-v1",
+        "threshold": 0.9426065800930337,
+        "positives": 96,
+        "negatives": 1692,
+        "true_positive": 91,
+        "false_positive": 0,
+        "false_negative": 5,
+        "true_negative": 1692,
+        "precision": 1.0,
+        "recall": 0.9479166666666666,
+        "f1": 0.9732620320855615
+      },
+      "gbdt": {
+        "model_id": "p1-gradient-v1",
+        "threshold": 0.9965317146779828,
+        "positives": 96,
+        "negatives": 1692,
+        "true_positive": 96,
+        "false_positive": 0,
+        "false_negative": 0,
+        "true_negative": 1692,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      }
+    },
+    "models": {
+      "logistic_cross": {
+        "model_id": "p1-logit-v3-cross",
+        "threshold": 0.4993379543850653,
+        "positives": 96,
+        "negatives": 1692,
+        "true_positive": 96,
+        "false_positive": 0,
+        "false_negative": 0,
+        "true_negative": 1692,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "linear_cross": {
+        "model_id": "p1-ols-v2-cross",
+        "threshold": 0.4803691705499788,
+        "positives": 96,
+        "negatives": 1692,
+        "true_positive": 96,
+        "false_positive": 0,
+        "false_negative": 0,
+        "true_negative": 1692,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "gbdt_cross": {
+        "model_id": "p1-gradient-v2-cross",
+        "threshold": 0.4998785606999023,
+        "positives": 96,
+        "negatives": 1692,
+        "true_positive": 96,
+        "false_positive": 0,
+        "false_negative": 0,
+        "true_negative": 1692,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      }
+    }
+  },
+  "extended_holdout": {
+    "runs": 42,
+    "windows": 300,
+    "positives": 72,
+    "baseline": {
+      "logistic_shadow": {
+        "model_id": "p1-logit-v2",
+        "threshold": 0.9875031491475961,
+        "positives": 72,
+        "negatives": 228,
+        "true_positive": 72,
+        "false_positive": 0,
+        "false_negative": 0,
+        "true_negative": 228,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "linear_ols": {
+        "model_id": "p1-ols-v1",
+        "threshold": 0.9426065800930337,
+        "positives": 72,
+        "negatives": 228,
+        "true_positive": 72,
+        "false_positive": 0,
+        "false_negative": 0,
+        "true_negative": 228,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "gbdt": {
+        "model_id": "p1-gradient-v1",
+        "threshold": 0.9965317146779828,
+        "positives": 72,
+        "negatives": 228,
+        "true_positive": 72,
+        "false_positive": 0,
+        "false_negative": 0,
+        "true_negative": 228,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      }
+    },
+    "models": {
+      "logistic_cross": {
+        "model_id": "p1-logit-v3-cross",
+        "threshold": 0.4993379543850653,
+        "positives": 72,
+        "negatives": 228,
+        "true_positive": 72,
+        "false_positive": 0,
+        "false_negative": 0,
+        "true_negative": 228,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "linear_cross": {
+        "model_id": "p1-ols-v2-cross",
+        "threshold": 0.4803691705499788,
+        "positives": 72,
+        "negatives": 228,
+        "true_positive": 72,
+        "false_positive": 0,
+        "false_negative": 0,
+        "true_negative": 228,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "gbdt_cross": {
+        "model_id": "p1-gradient-v2-cross",
+        "threshold": 0.4998785606999023,
+        "positives": 72,
+        "negatives": 228,
+        "true_positive": 72,
+        "false_positive": 0,
+        "false_negative": 0,
+        "true_negative": 228,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      }
+    }
+  },
+  "hard_perturbed_holdout": {
+    "runs": 12,
+    "seeds": [
+      80000043,
+      80000044,
+      80000045,
+      80000046,
+      80000047,
+      80000048,
+      80000049,
+      80000050,
+      80000051,
+      80000052,
+      80000053,
+      80000054
+    ],
+    "windows": 106,
+    "positives": 22,
+    "baseline": {
+      "logistic_shadow": {
+        "model_id": "p1-logit-v2",
+        "threshold": 0.9875031491475961,
+        "positives": 22,
+        "negatives": 84,
+        "true_positive": 16,
+        "false_positive": 0,
+        "false_negative": 6,
+        "true_negative": 84,
+        "precision": 1.0,
+        "recall": 0.7272727272727273,
+        "f1": 0.8421052631578948
+      },
+      "linear_ols": {
+        "model_id": "p1-ols-v1",
+        "threshold": 0.9426065800930337,
+        "positives": 22,
+        "negatives": 84,
+        "true_positive": 16,
+        "false_positive": 0,
+        "false_negative": 6,
+        "true_negative": 84,
+        "precision": 1.0,
+        "recall": 0.7272727272727273,
+        "f1": 0.8421052631578948
+      },
+      "gbdt": {
+        "model_id": "p1-gradient-v1",
+        "threshold": 0.9965317146779828,
+        "positives": 22,
+        "negatives": 84,
+        "true_positive": 17,
+        "false_positive": 0,
+        "false_negative": 5,
+        "true_negative": 84,
+        "precision": 1.0,
+        "recall": 0.7727272727272727,
+        "f1": 0.8717948717948718
+      }
+    },
+    "models": {
+      "logistic_cross": {
+        "model_id": "p1-logit-v3-cross",
+        "threshold": 0.4993379543850653,
+        "positives": 22,
+        "negatives": 84,
+        "true_positive": 22,
+        "false_positive": 0,
+        "false_negative": 0,
+        "true_negative": 84,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "linear_cross": {
+        "model_id": "p1-ols-v2-cross",
+        "threshold": 0.4803691705499788,
+        "positives": 22,
+        "negatives": 84,
+        "true_positive": 22,
+        "false_positive": 0,
+        "false_negative": 0,
+        "true_negative": 84,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "gbdt_cross": {
+        "model_id": "p1-gradient-v2-cross",
+        "threshold": 0.4998785606999023,
+        "positives": 22,
+        "negatives": 84,
+        "true_positive": 22,
+        "false_positive": 0,
+        "false_negative": 0,
+        "true_negative": 84,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      }
+    }
+  }
+}

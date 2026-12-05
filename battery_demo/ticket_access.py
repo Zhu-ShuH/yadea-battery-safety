@@ -12,6 +12,7 @@ from .store import SITES
 
 PRIVATE = {"Cache-Control": "private, no-store", "Vary": "Authorization"}
 ROLES = ("analysis", "service", "quality", "engineering")
+STAFF_ROLES = (*ROLES, "admin")
 
 
 @dataclass(frozen=True)
@@ -23,12 +24,22 @@ class Employee:
     def can_control_replay(self):
         return self.role in ("demo", "service") and self.site is None
 
+    @property
+    def can_configure_model(self):
+        return self.role in ("demo", "admin")
+
+    @property
+    def can_import_data(self):
+        return self.role in ("demo", "analysis", "admin")
+
     def public(self):
         return {
             "role": self.role, "site": self.site,
             "views": ["user", *ROLES] if self.role == "demo" else [self.role],
             "can_control_replay": self.can_control_replay,
-            "can_configure_model": self.role == "demo", "can_predict": self.role == "analysis",
+            "can_configure_model": self.can_configure_model,
+            "can_import_data": self.can_import_data,
+            "can_predict": self.role == "analysis",
         }
 
     def require(self, *roles):
@@ -90,7 +101,7 @@ class TicketAccess:
                 if not isinstance(account, dict) or set(account) - {"token", "role", "site"}:
                     raise ValueError("员工账户字段为 token、role，可选 site")
                 role, site = account.get("role"), account.get("site")
-                if role not in ROLES:
+                if role not in STAFF_ROLES:
                     raise ValueError("员工岗位无效")
                 if "site" in account and (role != "service" or not isinstance(site, str) or site not in sites):
                     raise ValueError("只有售后账户可绑定有效的模拟网点；调度中心省略 site")

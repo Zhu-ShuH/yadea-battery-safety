@@ -27,7 +27,7 @@ function createAnalysisPrediction(anchor) {
 
   function access(message = "") {
     panel.querySelector("[data-prediction-exit]").hidden = true;
-    if (!panel.querySelector("form")) {
+    if (!panel.querySelector("form.prediction-access")) {
       body().innerHTML = `<form class="prediction-access" autocomplete="off">
         <label class="form-field"><span>分析岗访问凭据</span>
           <input type="password" autocomplete="off" required aria-describedby="prediction-access-help"></label>
@@ -50,7 +50,8 @@ function createAnalysisPrediction(anchor) {
     const rows = models.map(model => {
       const probability = model.output_kind === "probability";
       if (!probability && model.output_kind !== "linear_score") throw new Error("未知模型输出。");
-      const modelName = `<strong>${shown(names[model.model_id])}</strong><small class="prediction-model-id">${shown(model.model_id)}</small>`;
+      const scopeHint = model.validation_note ? `<small class="prediction-scope-note">${shown(model.validation_note)}</small>` : "";
+      const modelName = `<strong>${shown(names[model.model_id])}</strong><small class="prediction-model-id">${shown(model.model_id)}</small>${scopeHint}`;
       const kind = probability ? "事件概率" : "线性风险分";
       if (model.status === "model_unavailable") return { cells: [modelName, kind, "—", "—", status("unknown", "模型不可用")] };
       if (model.status !== "available" || !isNumber(model.score) || !isNumber(model.threshold) ||
@@ -65,7 +66,40 @@ function createAnalysisPrediction(anchor) {
       return { cells: [modelName, kind, format(model.score), format(model.threshold),
         status(model.flagged ? "yellow" : "unknown", model.flagged ? "达到复核阈值" : "低于复核阈值")] };
     });
-    return table(["模型", "输出类型", "本窗预测值", "复核阈值", "复核判断"], rows, "同一窗口的模型预测对照");
+    return table(["模型与盲测范围", "输出类型", "本窗预测值", "复核阈值", "复核判断"], rows, "同一窗口的模型预测对照");
+  }
+
+  function contributionsBlock(items) {
+    if (!Array.isArray(items) || !items.length) return "";
+    const rows = items.map(item => ({
+      cells: [
+        shown(item.label),
+        fixed(item.value, 3),
+        fixed(item.contribution, 4),
+        status(item.direction === "up" ? "yellow" : "normal", item.direction === "up" ? "推高风险" : item.direction === "down" ? "拉低风险" : "中性"),
+      ],
+    }));
+    return '<h3 class="prediction-evidence-title">逻辑回归主要特征贡献（Top 5）</h3>' +
+      table(["输入特征", "观测值", "标准权重贡献", "方向"], rows, "逻辑回归特征贡献拆解");
+  }
+
+  function leadHandoffBox(data, models) {
+    if (data.status !== "available" || !models.some(m => m.flagged)) return "";
+    if (!app.session || !["analysis", "demo"].includes(app.session.role)) return "";
+    const winIdx = data.windows.at(-1)?.window_index;
+    if (!Number.isInteger(winIdx)) return "";
+    const existing = getList(app.data?.leads).find(
+      l => equalId(l.replay_id, data.replay_id) && equalId(l.battery_id, data.battery_id) && l.window_index === winIdx
+    );
+    if (existing) {
+      return `<div class="lead-box"><p class="prediction-note">已向售后调度提交影子复核线索 ${idBadge(existing.id)} · 状态：${status(existing.status, label(existing.status))}（仅内部参考，未生成车主告警）。</p></div>`;
+    }
+    return `<form class="lead-form" data-lead-form data-replay="${escapeText(data.replay_id)}" data-battery="${escapeText(data.battery_id)}" data-window="${winIdx}">
+      <label class="form-field"><span>分析复核意见（推送给售后调度作为内部优先复核线索，不改变规则告警等级）</span>
+        <input type="text" name="note" required minlength="2" maxlength="400" placeholder="例如：第 ${winIdx + 1} 窗温升与压差同步抬头，逻辑回归达阈值，建议调度留意"></label>
+      <div class="form-actions"><button type="submit" class="button button-primary">推送预测复核线索给调度</button></div>
+      <p class="form-message" role="status" hidden></p>
+    </form>`;
   }
 
   function result(data) {
@@ -79,7 +113,9 @@ function createAnalysisPrediction(anchor) {
     };
     const scopeNote = isNumber(data.first_red_end_seq)
       ? `<p class="prediction-note">本回放第 ${shown(data.first_red_end_seq)} 秒已触发规则红警。模型只估计首次严重事件，此后停止评分。</p>` : "";
-    let summary;
+    let summary = "";
+    let contribHtml = "";
+    let handoffHtml = "";
     if (data.status === "available" || data.status === "model_unavailable") {
       const models = data.models ?? [{ ...data, output_kind: "probability" }];
       if (!Array.isArray(models) || !models.length || windows.length !== 3 || windows.at(-1).end_seq !== data.end_seq_excl) {
@@ -89,6 +125,8 @@ function createAnalysisPrediction(anchor) {
       if (models.some(model => model.status === "model_unavailable")) {
         summary += '<button type="button" class="button button-secondary prediction-retry" data-prediction-retry>重新读取模型</button>';
       }
+      contribHtml = contributionsBlock(data.contributions);
+      handoffHtml = leadHandoffBox(data, models);
     } else if (data.status === "outside_model_scope") {
       summary = '<p class="prediction-message" role="status"><strong>已观测到规则红警</strong> · 请查看该次告警的研判依据。</p>';
     } else if (data.status === "insufficient_data") {
@@ -103,7 +141,8 @@ function createAnalysisPrediction(anchor) {
         row.present === false ? "缺窗" : `${shown(row.valid_count)} · ${row.valid ? "有效" : "不足"}`,
         fixed(row.temp_max, 2), fixed(row.slope, 3), fixed(row.spread, 1),
       ] })), "预测输入窗口及有效采样") : "";
-    body().innerHTML = meta + summary + scopeNote + (evidence ? '<h3 class="prediction-evidence-title">输入窗口</h3>' + evidence : "");
+    body().innerHTML = meta + summary + handoffHtml + contribHtml + scopeNote +
+      (evidence ? '<h3 class="prediction-evidence-title">输入窗口</h3>' + evidence : "");
   }
 
   async function load() {
@@ -117,17 +156,17 @@ function createAnalysisPrediction(anchor) {
       return;
     }
     const snapshot = target;
-    const request = new AbortController();
-    pending = request;
-    const timer = setTimeout(() => request.abort(), 15000);
+    const req = new AbortController();
+    pending = req;
+    const timer = setTimeout(() => req.abort(), 15000);
     const current = () => {
       const route = parseRoute();
-      return pending === request && route.view === "analysis" && (!route.battery || route.battery === snapshot.battery);
+      return pending === req && route.view === "analysis" && (!route.battery || route.battery === snapshot.battery);
     };
     message("正在加载当前窗口的预测…");
     try {
       const response = await fetch(`/api/battery/prediction?${snapshot.query}`, {
-        headers: credential ? { Authorization: `Bearer ${credential}` } : {}, signal: request.signal,
+        headers: credential ? { Authorization: `Bearer ${credential}` } : {}, signal: req.signal,
         cache: "no-store", credentials: "same-origin", redirect: "error",
       });
       if (!current()) return;
@@ -158,7 +197,7 @@ function createAnalysisPrediction(anchor) {
       if (current()) message("预测加载失败，请重新读取当前窗口。", true);
     } finally {
       clearTimeout(timer);
-      if (pending === request) pending = null;
+      if (pending === req) pending = null;
     }
   }
 
@@ -166,13 +205,39 @@ function createAnalysisPrediction(anchor) {
     panel = document.createElement("section");
     panel.className = "panel prediction-panel";
     panel.setAttribute("aria-label", "未来 120 秒模拟严重事件预测");
-    panel.innerHTML = panelTitle("未来 120 秒模拟严重事件预测", "分析岗影子评分，规则告警继续独立判级。",
+    panel.innerHTML = panelTitle("未来 120 秒模拟严重事件预测", "分析岗影子评分，规则告警继续独立判级；扩展留出盲测结论见研发看板。",
       '<button type="button" class="button button-secondary" data-prediction-exit hidden>退出预测</button>') +
       '<div class="prediction-body"></div>';
     anchor.before(panel);
-    panel.addEventListener("submit", event => {
+    panel.addEventListener("submit", async event => {
       event.preventDefault();
       if (parseRoute().view !== "analysis") return;
+      const leadForm = event.target.closest("[data-lead-form]");
+      if (leadForm) {
+        const note = leadForm.elements.note.value.trim();
+        const msg = leadForm.querySelector(".form-message");
+        const btn = leadForm.querySelector("button[type=submit]");
+        btn.disabled = true; window.ui?.busy?.(btn, true); msg.hidden = true;
+        try {
+          const created = await request("/leads", {
+            method: "POST",
+            body: {
+              replay_id: leadForm.dataset.replay,
+              battery_id: leadForm.dataset.battery,
+              window_index: Number(leadForm.dataset.window),
+              note,
+            },
+          });
+          showToast(`已向调度推送复核线索 ${created.id}`);
+          await refresh({ force: true });
+          void load();
+        } catch (err) {
+          msg.textContent = err.message; msg.hidden = false;
+        } finally {
+          btn.disabled = false; window.ui?.busy?.(btn, false);
+        }
+        return;
+      }
       const input = event.target.querySelector("input");
       token = input.value.trim();
       input.value = "";
@@ -193,7 +258,7 @@ function createAnalysisPrediction(anchor) {
   }
 
   function sync(view, state = null, failed = false) {
-    if (!mayView("analysis") || view !== "analysis" || parseRoute().view !== "analysis") { close(); return; }
+    if (!mayView("analysis") || view !== "analysis" || parseRoute().view !== "analysis" || parseRoute().desk === "import") { close(); return; }
     if (!panel) mount();
     const pack = state?.selected;
     const replay = state?.replay?.id;

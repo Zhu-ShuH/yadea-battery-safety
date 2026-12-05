@@ -1,116 +1,172 @@
-/* 电安卫士 · 设计令牌（单一来源）
+/* 电安卫士 · 设计令牌（单一来源 · Apple Liquid Glass × EV Energy Telemetry 色卡）
  *
  * 约定：
- * 1. 全部页面与组件的配色、圆角、阴影只能从这里取值。
+ * 1. 全部页面与组件的配色、圆角、阴影、动效曲线只能从这里取值。
  * 2. 其它 CSS 不得声明 :root 自定义属性，不得出现裸 hex 色值。
  * 3. 亮色为 :root 默认值，暗色由 :root[data-theme="dark"] 覆盖；
  *    data-theme 由 /static/theme.js 在首屏渲染前写入。
+ * 4. 内置 prefers-reduced-transparency / prefers-contrast / prefers-reduced-motion 三联无障碍响应。
  */
 
 :root {
   color-scheme: light;
   font-family: var(--font-sans);
 
-  /* —— 中性面 —— */
-  --canvas: #eef3f1;          /* 页面底色 */
-  --surface: #ffffff;        /* 卡片、面板 */
-  --surface-2: #f7faf8;       /* 次级面：次要按钮、引用块 */
-  --surface-3: #f4f8f5;       /* 表头 */
-  --surface-sunken: #f9fbfa;  /* 下沉面：图表画布 */
-  --surface-hover: #e5f3eb;   /* 悬停态 */
-  --surface-selected: #f2faf5;/* 选中行 */
-  --surface-outside: #e3eae5;/* 手机壳外背景 */
+  /* —— 中性面（清冷 Slate 晨雾实验室基底） —— */
+  --canvas: #f1f5f9;
+  --surface: #ffffff;
+  --surface-2: #f8fafc;
+  --surface-3: #f1f5f9;
+  --surface-sunken: #f4f7fa;
+  --surface-hover: #ecfdf5;
+  --surface-selected: #ecfdf5;
+  --surface-outside: #e2e8f0;
 
-  /* —— 文字 —— */
-  --ink: #142e2b;
-  --ink-strong: #0f332a;
-  --muted: #4f6560;
-  --quiet: #607570;
+  /* —— 文字（WCAG AA/AAA 高对比阶梯） —— */
+  --ink: #0f172a;
+  --ink-strong: #020617;
+  --muted: #475569;
+  --quiet: #64748b;
   --on-accent: #ffffff;
-  --on-deep: #e4f2eb;
-  --on-deep-muted: #a4c3b3;
+  --on-deep: #e2f5ee;
+  --on-deep-muted: #9ec5b8;
 
   /* —— 描边 —— */
-  --line: #d9e5df;
-  --line-soft: #e8efeb;
-  --line-strong: #cbdad2;
-  --line-accent: #deeee3;
+  --line: #dce4ec;
+  --line-soft: #e8eef4;
+  --line-strong: #cbd5e1;
+  --line-accent: #a7f3d0;
 
-  /* —— 品牌绿 —— */
-  --accent: #116047;             /* 强调文字、图标、链接 */
-  --accent-strong: #0b513c;      /* 浅绿面上的文字 */
-  --accent-bright: #1b7658;      /* 图形、进度、图表 */
-  --accent-solid: #116047;       /* 实心按钮底 */
-  --accent-solid-hover: #0b513c; /* 实心按钮悬停底 */
-  --accent-soft: #e9f6ee;        /* 浅绿面 */
-  --accent-soft-line: #deeee3;   /* 浅绿面描边 */
-  --accent-tint: #f2faf5;        /* 选中底 */
+  /* —— 品牌新能源青翠（Ion Emerald） —— */
+  --accent: #0f766e;
+  --accent-strong: #065f46;
+  --accent-bright: #10b981;
+  --accent-solid: #0f766e;
+  --accent-solid-hover: #0d5e58;
+  --accent-soft: #ecfdf5;
+  --accent-soft-line: #a7f3d0;
+  --accent-tint: #f0fdf9;
 
-  /* —— 状态语义（红警/黄警/未知不改语义，只统一取色） —— */
-  --ok: #116047;
-  --ok-bg: #e9f6ee;
-  --warn: #805115;
-  --warn-bg: #fff5e5;
-  --warn-line: #f1e5d2;
-  --danger: #a53026;
-  --danger-bg: #fff1ed;
-  --danger-line: #f3dbd6;
-  --unknown: #485968;
-  --unknown-bg: #edf1f5;
+  /* —— 状态语义（EV 遥测高辨识语义色） —— */
+  --ok: #059669;
+  --ok-bg: #ecfdf5;
+  --warn: #b45309;
+  --warn-bg: #fffbeb;
+  --warn-line: #fde68a;
+  --danger: #dc2626;
+  --danger-bg: #fef2f2;
+  --danger-line: #fecaca;
+  --unknown: #475569;
+  --unknown-bg: #f1f5f9;
 
-  /* —— 图表 —— */
-  --chart-grid: #deebe3;
-  --chart-axis: #537066;
-  --chart-series-1: #227c67;
-  --chart-series-2: #3f8f5f;
-  --chart-series-fill: rgba(34, 124, 103, .10);
-  --chart-limit: #b4713a;
+  /* —— 数据可视化双色（Ion Emerald × Electric Sky） —— */
+  --chart-grid: #e2e8f0;
+  --chart-axis: #64748b;
+  --chart-series-1: #0f766e;
+  --chart-series-2: #0284c7;
+  --chart-series-fill: rgba(16, 185, 129, .14);
+  --chart-series-2-fill: rgba(2, 132, 199, .12);
+  --chart-limit: #d97706;
 
-  /* —— 深色面（车主端电池卡、登录头、导航条） —— */
-  --deep: #112f2a;
-  --deep-2: #1d3c34;
-  --deep-line: #24423a;
+  /* —— 深色面（导航锚点、品牌深卡） —— */
+  --deep: #0f2926;
+  --deep-2: #163a35;
+  --deep-line: #1f4d46;
 
-  /* —— 深色面上的固定配色：两种主题下取值不变 —— */
-  --on-deep-accent: #bfe8bc;   /* 深绿面上的品牌图形 */
-  --on-deep-warn: #ffe8b8;     /* 深绿面上的警示文字 */
-  --on-deep-btn: #deefd9;      /* 深绿面上的浅色按钮底 */
-  --on-deep-btn-ink: #193e31;  /* 深绿面上浅色按钮的文字 */
+  /* —— 深色面上的固定配色 —— */
+  --on-deep-accent: #6ee7b7;
+  --on-deep-warn: #fde68a;
+  --on-deep-btn: #d1fae5;
+  --on-deep-btn-ink: #064e3b;
 
-  /* —— 补充状态（反馈工单流转） —— */
-  --info: #8a4a06;
-  --info-bg: #fdf1e6;
+  /* —— 补充状态 —— */
+  --info: #0369a1;
+  --info-bg: #f0f9ff;
 
-  /* —— 平台首页插画 —— */
-  --art-glow: #d8ecdd;
-  --art-1: #dfeae4;
-  --art-2: #eaf3ed;
-  --art-3: #e4efe7;
-  --art-battery: #1d3c34;
-  --art-cell-1: #1b7658;
-  --art-cell-2: #116047;
+  /* —— 平台门户插画 —— */
+  --art-glow: #a7f3d0;
+  --art-1: #e0f2fe;
+  --art-2: #ecfdf5;
+  --art-3: #e2e8f0;
+  --art-battery: #0f2926;
+  --art-cell-1: #10b981;
+  --art-cell-2: #0f766e;
 
-  /* —— 遮罩与阴影 —— */
-  --overlay: rgb(17 47 42 / 46%);
-  --shadow-1: 0 1px 2px rgb(16 54 44 / 6%), 0 2px 8px rgb(16 54 44 / 5%);
-  --shadow-2: 0 8px 24px rgb(20 61 48 / 14%);
-  --shadow-3: 0 18px 48px rgb(10 26 22 / 40%);
+  /* —— 遮罩与分层阴影 —— */
+  --overlay: rgb(15 23 42 / 42%);
+  --shadow-1: 0 1px 2px rgb(15 23 42 / 5%), 0 2px 8px rgb(15 23 42 / 4%);
+  --shadow-2: 0 10px 30px -8px rgb(15 23 42 / 12%), 0 2px 6px rgb(15 23 42 / 4%);
+  --shadow-3: 0 22px 54px -12px rgb(15 23 42 / 28%);
 
-  /* —— 圆角 —— */
+  /* —— Liquid Glass & 工业看板令牌（亮色 · Chrome 悬浮玻璃 vs 数据稳重实面） —— */
+  --console-canvas: #eef3f8;
+  --console-grid: rgb(15 118 110 / 7%);
+  --ambient-1: rgb(16 185 129 / 15%);
+  --ambient-2: rgb(14 165 233 / 12%);
+  --ambient-3: rgb(15 118 110 / 9%);
+
+  --glass-chrome: rgb(255 255 255 / 78%);
+  --glass-bg: rgb(255 255 255 / 90%);
+  --glass-bg-strong: rgb(255 255 255 / 96%);
+  --glass-bg-subtle: rgb(248 250 252 / 86%);
+  --glass-border: rgb(255 255 255 / 92%);
+  --glass-outline: rgb(15 23 42 / 8%);
+  --glass-specular: rgb(255 255 255 / 98%);
+  --glass-edge-shadow: rgb(15 23 42 / 6%);
+  --glass-sheen: linear-gradient(135deg, rgb(255 255 255 / 62%) 0%, rgb(255 255 255 / 10%) 38%, rgb(255 255 255 / 0%) 66%);
+  --glass-shadow: 0 10px 28px -8px rgb(15 23 42 / 9%), 0 2px 6px rgb(15 23 42 / 4%), inset 0 1px 0 rgb(255 255 255 / 95%), inset 0 -1px 0 rgb(15 23 42 / 4%);
+  --glass-shadow-hover: 0 16px 36px -10px rgb(15 118 110 / 14%), 0 4px 12px rgb(15 23 42 / 6%), inset 0 1px 0 rgb(255 255 255 / 100%), inset 0 -1px 0 rgb(15 118 110 / 8%);
+  --glass-pointer-glow: rgb(16 185 129 / 11%);
+  --glass-blur: 20px;
+
+  --liquid-hero-bg: linear-gradient(135deg, #10b981 0%, #0f766e 56%, #0b4f4a 100%);
+  --liquid-hero-border: rgb(167 243 208 / 55%);
+  --liquid-hero-shadow: 0 14px 32px -10px rgb(15 118 110 / 34%), inset 0 1px 1px rgb(255 255 255 / 45%);
+  --liquid-flow-beam: linear-gradient(90deg, transparent 0%, #34d399 35%, #38bdf8 55%, #0f766e 72%, transparent 100%);
+  --liquid-shimmer: linear-gradient(110deg, transparent 25%, rgb(255 255 255 / 48%) 50%, transparent 75%);
+  --liquid-pulse-ok: rgb(16 185 129 / 34%);
+  --liquid-pulse-warn: rgb(217 119 6 / 34%);
+  --liquid-pulse-danger: rgb(220 38 38 / 38%);
+
+  /* —— 新拟物实体主控按键（仅用于主控栏/工具台）与卡内轻玻璃按钮 —— */
+  --neu-surface: linear-gradient(145deg, #ffffff, #e8eef4);
+  --neu-surface-hover: linear-gradient(145deg, #ffffff, #edf3f7);
+  --neu-raise: 3px 4px 9px rgb(15 23 42 / 10%), -3px -3px 8px rgb(255 255 255 / 92%), inset 0 1px 0 rgb(255 255 255 / 90%);
+  --neu-raise-hover: 5px 6px 13px rgb(15 23 42 / 13%), -4px -4px 10px rgb(255 255 255 / 98%), inset 0 1px 0 rgb(255 255 255 / 96%);
+  --neu-inset: inset 2px 3px 6px rgb(15 23 42 / 14%), inset -2px -2px 6px rgb(255 255 255 / 90%);
+  --neu-well: inset 1.5px 2px 5px rgb(15 23 42 / 7%), inset -1.5px -1.5px 4px rgb(255 255 255 / 80%);
+  --neu-primary-bg: linear-gradient(145deg, #10b981, #0f766e);
+  --neu-primary-hover: linear-gradient(145deg, #14c78b, #0d6962);
+  --neu-primary-shadow: 0 6px 16px -4px rgb(15 118 110 / 34%), inset 0 1px 1px rgb(255 255 255 / 42%);
+  --neu-primary-inset: inset 2px 3px 7px rgb(6 78 59 / 45%), inset -1px -1px 4px rgb(110 231 183 / 24%);
+  --nav-active-bg: #0f172a;
+  --nav-active-ink: #f8fafc;
+  --nav-active-shadow: 0 6px 16px -6px rgb(15 23 42 / 36%), inset 0 1px 0 rgb(255 255 255 / 16%);
+
+  /* —— 骨架屏底色 —— */
+  --skeleton-base: #e2e8f0;
+  --skeleton-shine: #f8fafc;
+
+  /* —— 物理动效曲线（Apple / Emil 标准） —— */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+
+  /* —— 同心圆角阶梯 —— */
+  --r-lg: 20px;
   --r: 14px;
-  --r-sm: 8px;
-  --r-xs: 5px;
+  --r-sm: 10px;
+  --r-xs: 7px;
 
-  /* —— 字体 —— */
-  --font-sans: system-ui, -apple-system, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+  /* —— 字体与光学字距 —— */
+  --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
   --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", Consolas, "Liberation Mono", monospace;
   --mono: var(--font-mono);
+  --tracking-display: -.028em;
+  --tracking-heading: -.016em;
+  --tracking-micro: .015em;
 
-  /* —— 字距（收敛为两档） —— */
-  --tracking-display: -.03em;
-  --tracking-heading: -.02em;
-
-  /* —— 旧名兼容层：既有选择器继续可用，值统一走语义令牌 —— */
+  /* —— 旧名兼容层 —— */
   --green: var(--accent-solid);
   --green-dark: var(--accent-solid-hover);
   --green-bright: var(--accent-bright);
@@ -120,77 +176,163 @@
 :root[data-theme="dark"] {
   color-scheme: dark;
 
-  --canvas: #0e1614;
-  --surface: #16211e;
-  --surface-2: #1b2723;
-  --surface-3: #1e2c28;
-  --surface-sunken: #121b19;
-  --surface-hover: #24342e;
-  --surface-selected: #1d3a31;
-  --surface-outside: #0a1211;
+  /* —— Linear / EV Obsidian 深空曜石黑体系 —— */
+  --canvas: #070b12;
+  --surface: #0f1726;
+  --surface-2: #141e30;
+  --surface-3: #182338;
+  --surface-sunken: #0b111d;
+  --surface-hover: #1a2942;
+  --surface-selected: #112b29;
+  --surface-outside: #04070c;
 
-  --ink: #e3ede9;
-  --ink-strong: #f2f8f5;
-  --muted: #9db3ac;
-  --quiet: #7d948c;
+  --ink: #f1f5f9;
+  --ink-strong: #ffffff;
+  --muted: #cbd5e1;
+  --quiet: #94a3b8;
   --on-accent: #ffffff;
-  --on-deep: #dfeae5;
-  --on-deep-muted: #9ab3aa;
+  --on-deep: #e2f5ee;
+  --on-deep-muted: #94b8ad;
 
-  --line: #263630;
-  --line-soft: #1e2b27;
-  --line-strong: #354a42;
-  --line-accent: #24503f;
+  --line: #223047;
+  --line-soft: #182336;
+  --line-strong: #31435f;
+  --line-accent: #1d5a4b;
 
-  --accent: #62d0a2;
-  --accent-strong: #8fdcbb;
-  --accent-bright: #62d0a2;
-  --accent-solid: #15795a;
-  --accent-solid-hover: #116b4f;
-  --accent-soft: #17362c;
-  --accent-soft-line: #24503f;
-  --accent-tint: #1a2f29;
+  --accent: #34d399;
+  --accent-strong: #6ee7b7;
+  --accent-bright: #34d399;
+  --accent-solid: #0f766e;
+  --accent-solid-hover: #148a80;
+  --accent-soft: #0f2c27;
+  --accent-soft-line: #1d5a4b;
+  --accent-tint: #112926;
 
-  --ok: #62d0a2;
-  --ok-bg: #14352a;
-  --warn: #e3b064;
-  --warn-bg: #342711;
-  --warn-line: #4a3818;
-  --danger: #f09a8e;
-  --danger-bg: #371c18;
-  --danger-line: #552a24;
-  --unknown: #a9bac6;
-  --unknown-bg: #1f2a30;
+  --ok: #34d399;
+  --ok-bg: #0c2b23;
+  --warn: #fbbf24;
+  --warn-bg: #2b210d;
+  --warn-line: #544016;
+  --danger: #f87171;
+  --danger-bg: #2e1518;
+  --danger-line: #5c252b;
+  --unknown: #cbd5e1;
+  --unknown-bg: #172133;
 
-  --chart-grid: #24322d;
-  --chart-axis: #7d948c;
-  --chart-series-1: #4fbf9a;
-  --chart-series-2: #7fd0a0;
-  --chart-series-fill: rgba(79, 191, 154, .12);
-  --chart-limit: #d69a5c;
+  --chart-grid: #1e2b40;
+  --chart-axis: #94a3b8;
+  --chart-series-1: #34d399;
+  --chart-series-2: #38bdf8;
+  --chart-series-fill: rgba(52, 211, 153, .16);
+  --chart-series-2-fill: rgba(56, 189, 248, .14);
+  --chart-limit: #f59e0b;
 
-  --deep: #172a25;
-  --deep-2: #1e3831;
-  --deep-line: #2a4a40;
+  --deep: #0b191d;
+  --deep-2: #12282d;
+  --deep-line: #1e3e44;
 
-  --on-deep-accent: #bfe8bc;
-  --on-deep-warn: #ffe8b8;
-  --on-deep-btn: #deefd9;
-  --on-deep-btn-ink: #193e31;
+  --on-deep-accent: #6ee7b7;
+  --on-deep-warn: #fde68a;
+  --on-deep-btn: #d1fae5;
+  --on-deep-btn-ink: #064e3b;
 
-  --info: #e3a35a;
-  --info-bg: #3a2a18;
+  --info: #38bdf8;
+  --info-bg: #0e2436;
 
-  --art-glow: #1b3b30;
-  --art-1: #16241f;
-  --art-2: #1a2b25;
-  --art-3: #182a23;
-  --art-battery: #9fd6bd;
-  --art-cell-1: #3f8f6b;
-  --art-cell-2: #256049;
+  --art-glow: #115e59;
+  --art-1: #0f1b2d;
+  --art-2: #0f2529;
+  --art-3: #131c2e;
+  --art-battery: #6ee7b7;
+  --art-cell-1: #34d399;
+  --art-cell-2: #0f766e;
 
-  --overlay: rgb(4 10 9 / 62%);
-  --shadow-1: 0 1px 2px rgb(0 0 0 / 30%);
-  --shadow-2: 0 8px 24px rgb(0 0 0 / 38%);
-  --shadow-3: 0 18px 48px rgb(0 0 0 / 55%);
+  --overlay: rgb(2 6 14 / 68%);
+  --shadow-1: 0 1px 2px rgb(0 0 0 / 35%);
+  --shadow-2: 0 12px 30px -6px rgb(0 0 0 / 50%);
+  --shadow-3: 0 24px 56px -10px rgb(0 0 0 / 68%);
+
+  --console-canvas: #070b12;
+  --console-grid: rgb(148 163 184 / 8%);
+  --ambient-1: rgb(16 185 129 / 17%);
+  --ambient-2: rgb(56 189 248 / 15%);
+  --ambient-3: rgb(99 102 241 / 10%);
+
+  --glass-chrome: rgb(15 23 38 / 82%);
+  --glass-bg: rgb(15 23 38 / 86%);
+  --glass-bg-strong: rgb(19 29 46 / 94%);
+  --glass-bg-subtle: rgb(11 17 29 / 84%);
+  --glass-border: rgb(255 255 255 / 13%);
+  --glass-outline: rgb(148 163 184 / 15%);
+  --glass-specular: rgb(255 255 255 / 22%);
+  --glass-edge-shadow: rgb(0 0 0 / 52%);
+  --glass-sheen: linear-gradient(135deg, rgb(255 255 255 / 8%) 0%, rgb(56 189 248 / 3%) 40%, rgb(255 255 255 / 0%) 70%);
+  --glass-shadow: 0 14px 36px -10px rgb(0 0 0 / 62%), 0 2px 8px rgb(0 0 0 / 38%), inset 0 1px 0 rgb(255 255 255 / 14%), inset 0 -1px 0 rgb(0 0 0 / 48%);
+  --glass-shadow-hover: 0 20px 44px -10px rgb(0 0 0 / 72%), 0 0 20px -4px rgb(52 211 153 / 18%), inset 0 1px 0 rgb(255 255 255 / 22%), inset 0 -1px 0 rgb(0 0 0 / 52%);
+  --glass-pointer-glow: rgb(52 211 153 / 14%);
+
+  --liquid-hero-bg: linear-gradient(135deg, #0d9488 0%, #0f766e 56%, #0b3c3c 100%);
+  --liquid-hero-border: rgb(110 231 183 / 36%);
+  --liquid-hero-shadow: 0 16px 38px -10px rgb(0 0 0 / 66%), inset 0 1px 1px rgb(167 243 208 / 28%);
+  --liquid-flow-beam: linear-gradient(90deg, transparent 0%, #34d399 35%, #38bdf8 55%, #0d9488 72%, transparent 100%);
+  --liquid-shimmer: linear-gradient(110deg, transparent 25%, rgb(167 243 208 / 22%) 50%, transparent 75%);
+  --liquid-pulse-ok: rgb(52 211 153 / 40%);
+  --liquid-pulse-warn: rgb(251 191 36 / 40%);
+  --liquid-pulse-danger: rgb(248 113 113 / 44%);
+
+  --neu-surface: linear-gradient(145deg, #172338, #0e1624);
+  --neu-surface-hover: linear-gradient(145deg, #1d2c46, #131d2f);
+  --neu-raise: 3px 4px 10px rgb(0 0 0 / 54%), -2px -2px 7px rgb(148 163 184 / 8%), inset 0 1px 0 rgb(255 255 255 / 12%);
+  --neu-raise-hover: 5px 6px 14px rgb(0 0 0 / 64%), -3px -3px 9px rgb(148 163 184 / 12%), inset 0 1px 0 rgb(255 255 255 / 18%);
+  --neu-inset: inset 2px 3px 7px rgb(0 0 0 / 64%), inset -2px -2px 5px rgb(148 163 184 / 9%);
+  --neu-well: inset 1.5px 2px 6px rgb(0 0 0 / 52%), inset -1.5px -1.5px 4px rgb(148 163 184 / 7%);
+  --neu-primary-bg: linear-gradient(145deg, #10b981, #0f766e);
+  --neu-primary-hover: linear-gradient(145deg, #22c993, #12897f);
+  --neu-primary-shadow: 0 6px 18px -4px rgb(16 185 129 / 34%), inset 0 1px 1px rgb(167 243 208 / 32%);
+  --neu-primary-inset: inset 2px 3px 7px rgb(4 28 24 / 62%), inset -1px -1px 4px rgb(110 231 183 / 24%);
+  --nav-active-bg: #f1f5f9;
+  --nav-active-ink: #0f172a;
+  --nav-active-shadow: 0 6px 16px -6px rgb(0 0 0 / 50%), inset 0 1px 0 rgb(255 255 255 / 80%);
+
+  --skeleton-base: #182336;
+  --skeleton-shine: #23334e;
+}
+
+/* —— 系统无障碍三联响应（Apple HIG §14） —— */
+@media (prefers-reduced-transparency: reduce) {
+  :root,
+  :root[data-theme="dark"] {
+    --glass-chrome: var(--surface);
+    --glass-bg: var(--surface);
+    --glass-bg-strong: var(--surface);
+    --glass-bg-subtle: var(--surface-2);
+    --glass-blur: 0px;
+    --glass-sheen: none;
+    --glass-pointer-glow: transparent;
+  }
+}
+
+@media (prefers-contrast: more) {
+  :root {
+    --muted: #1e293b;
+    --quiet: #334155;
+    --line: #94a3b8;
+    --line-strong: #64748b;
+    --glass-border: #64748b;
+    --glass-outline: #64748b;
+    --glass-chrome: #ffffff;
+    --glass-bg: #ffffff;
+    --glass-bg-strong: #ffffff;
+  }
+  :root[data-theme="dark"] {
+    --muted: #e2e8f0;
+    --quiet: #cbd5e1;
+    --line: #64748b;
+    --line-strong: #94a3b8;
+    --glass-border: #94a3b8;
+    --glass-outline: #94a3b8;
+    --glass-chrome: #0f1726;
+    --glass-bg: #0f1726;
+    --glass-bg-strong: #0f1726;
+  }
 }
