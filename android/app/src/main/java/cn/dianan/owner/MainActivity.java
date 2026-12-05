@@ -2,6 +2,7 @@ package cn.dianan.owner;
 
 import android.app.Activity;
 import android.content.Context;
+import android.content.res.Configuration;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
@@ -46,10 +47,20 @@ public final class MainActivity extends Activity {
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         ui = new OwnerUi(this);
+        applySystemBars();
         addressDraft = getPreferences(MODE_PRIVATE).getString("origin", OwnerApi.DEFAULT_ORIGIN);
         getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE |
                 View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
         login("");
+    }
+
+    /** 系统栏跟随深浅色模式。 */
+    private void applySystemBars() {
+        boolean night = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
+                == Configuration.UI_MODE_NIGHT_YES;
+        int bar = night ? 0xff0e1614 : 0xff112f2a;
+        getWindow().setStatusBarColor(bar);
+        getWindow().setNavigationBarColor(bar);
     }
 
     @Override protected void onResume() {
@@ -140,6 +151,8 @@ public final class MainActivity extends Activity {
         edit.setSingleLine(true);
         edit.setTextSize(16);
         edit.setTextColor(INK);
+        edit.setBackground(ui.fieldBackground());
+        edit.setPadding(ui.dp(12), ui.dp(12), ui.dp(12), ui.dp(12));
         edit.setMinHeight(ui.dp(48));
         edit.setInputType(InputType.TYPE_CLASS_TEXT | (secret ? InputType.TYPE_TEXT_VARIATION_PASSWORD :
                 InputType.TYPE_TEXT_VARIATION_URI) | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);

@@ -1,0 +1,67 @@
+/* 员工工作台皮肤层
+ * 只负责工作台专属布局与密度；配色一律取自 /static/tokens.css，
+ * 本文件不再声明 :root 自定义属性，避免覆盖全局令牌。 */
+body {background:var(--canvas)}
+[hidden] {display:none!important}
+.app-shell {display:block}
+.topbar {justify-content:flex-start;min-height:52px;background:var(--surface);padding:8px 16px;gap:12px;flex-wrap:wrap}
+.brand {gap:8px;color:var(--ink);align-items:baseline}
+.brand small,.staff-ticker,.board-card small,.staff-kpis small {color:var(--muted);font-size:12px;font-weight:400}
+.staff-ticker {flex:1 1 140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.board-pill {padding:3px 8px;border:1px solid var(--line);border-radius:var(--r-xs);font-size:12px}
+.staff-switch {display:flex;border:1px solid var(--line-strong);border-radius:var(--r-xs);overflow:hidden}
+.staff-switch>* {border:0;padding:6px 10px;background:var(--surface);color:var(--muted);text-decoration:none;font:inherit;font-size:13px}
+.staff-switch [aria-pressed=true] {background:var(--accent-soft);color:var(--accent-strong);font-weight:650}
+.workspace {width:100%;max-width:1920px;padding:12px 16px 40px}
+.nav-block {margin:0;background:var(--deep)}
+.nav-list {display:flex;flex-wrap:wrap;padding:4px 12px}
+.page-intro {padding:0;margin:8px 0 12px;align-items:center}
+.page-intro h1 {font-size:21px}
+.page-intro p {margin:3px 0 0;font-size:13px}
+#staff-board[data-layout=monitor] {display:grid;grid-template-columns:minmax(180px,.74fr) minmax(360px,1.65fr) minmax(340px,1.25fr);gap:12px;align-items:start}
+#staff-board>* {min-width:0}
+#telemetry-column,#work-column {display:grid;gap:12px}
+.board-card,.staff-kpis>div {border:1px solid var(--line);background:var(--surface);border-radius:var(--r-sm);min-width:0}
+.panel {border-radius:var(--r-sm)}
+.board-card>h2 {margin:0;padding:12px 14px;border-bottom:1px solid var(--line);font-size:15px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.board-body,.asset-filters {padding:12px 14px}
+.board-body h3 {font-size:14px;margin:15px 0 8px}
+.board-body h3:first-child {margin-top:0}
+.asset-filters {display:grid;gap:7px}
+.asset-filters input,.asset-filters select {background:var(--surface);color:var(--ink);padding:7px 8px;border:1px solid var(--line-strong);border-radius:var(--r-xs);width:100%;min-width:0}
+#asset-list,.feedback-list {padding:0 8px 8px;overflow:auto;max-height:66vh}
+#asset-list a,.feedback-list a {display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:5px;padding:9px 10px;text-decoration:none;border:1px solid transparent;border-bottom-color:var(--line-soft);border-radius:var(--r-xs)}
+#asset-list small,.feedback-list small {width:100%}
+#asset-list a[aria-current=true],.feedback-list a[aria-current=true] {border-color:var(--line-accent);background:var(--accent-soft);color:var(--accent-strong)}
+.staff-kpis {display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:7px}
+.staff-kpis>div {padding:11px}
+.staff-kpis b {display:block;font:600 24px/1.25 var(--mono);margin-top:6px}
+.slope-plot {display:block;width:100%;height:130px;background:var(--surface-sunken)}
+.slope-plot path {fill:none;vector-effect:non-scaling-stroke}
+.slope-plot .gridline {stroke:var(--chart-grid)}
+.slope-plot .limit {stroke:var(--chart-limit);stroke-dasharray:4 3}
+.slope-plot .reading {stroke:var(--chart-series-1);stroke-width:2}
+.slope-plot circle {fill:var(--chart-series-1)}
+.cell-matrix {display:grid;grid-template-columns:repeat(auto-fit,minmax(50px,1fr));gap:5px}
+.cell-matrix div {border-radius:var(--r-xs);border:1px solid var(--line);background:var(--accent-soft);padding:5px;text-align:center}
+.cell-matrix b {display:block;font:600 13px/1.5 var(--mono)}
+#work-column :is(.analysis-grid,.split-grid) {grid-template-columns:minmax(0,1fr)}
+#work-column .panel,.board-card {overflow:auto}
+#work-column :is(.view-content,.stack-grid)>* {min-width:0}
+.feedback-desk {display:grid;grid-template-columns:minmax(230px,.7fr) minmax(0,1.8fr);gap:14px;align-items:start}
+@media(max-width:1020px) {
+  #staff-board[data-layout=monitor] {grid-template-columns:minmax(170px,1fr) minmax(0,3fr)}
+  #staff-board[data-layout=monitor] #work-column {grid-column:2}
+}
+@media(max-width:680px) {
+  .workspace {padding:8px}
+  .topbar {gap:7px;padding:8px}
+  .staff-ticker {display:none}
+  .brand {min-height:0}
+  #staff-board[data-layout=monitor],.feedback-desk {display:flex;flex-direction:column}
+  #staff-board[data-layout=monitor]>*,.feedback-desk>* {width:100%}
+  #asset-list {max-height:155px}
+  .staff-kpis>div {padding:7px}
+}
+.topbar {position:sticky;top:0;z-index:5}
+@media(max-width:680px) {.topbar {position:static}}

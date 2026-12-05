@@ -19,6 +19,7 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 
 MODEL_TIMEOUT_SECONDS = 2.5
+DEEPSEEK_TIMEOUT_SECONDS = 15.0
 MAX_MODEL_RESPONSE_BYTES = 32_768
 Transport = Callable[[dict[str, Any], float], object]
 
@@ -357,6 +358,8 @@ def build_transport(
                 },
             ],
         }
+        if urlsplit(endpoint).hostname == "api.deepseek.com":
+            timeout = DEEPSEEK_TIMEOUT_SECONDS
         response = _https_post(endpoint, body, timeout, token)
         try:
             content = response["choices"][0]["message"]["content"]

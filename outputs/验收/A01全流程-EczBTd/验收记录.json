@@ -1,0 +1,220 @@
+{
+  "scratch": "C:\\Users\\z6621\\AppData\\Local\\Temp\\p1-compare-browser-alzyE9",
+  "observations": [],
+  "errors": [],
+  "replay": "RP-3286C84EA6",
+  "seed": 20261204,
+  "step1": {
+    "models": [
+      {
+        "model_id": "p1-logit-v2",
+        "output_kind": "probability",
+        "score": 0.9978434664897085,
+        "threshold": 0.9875031491475961,
+        "flagged": true,
+        "reason": null,
+        "status": "available"
+      },
+      {
+        "model_id": "p1-ols-v1",
+        "output_kind": "linear_score",
+        "score": 0.9861289771255691,
+        "threshold": 0.9426065800930337,
+        "flagged": true,
+        "reason": null,
+        "status": "available"
+      },
+      {
+        "model_id": "p1-gradient-v1",
+        "output_kind": "probability",
+        "score": 0.9965317146779828,
+        "threshold": 0.9965317146779828,
+        "flagged": true,
+        "reason": null,
+        "status": "available"
+      }
+    ],
+    "window": [
+      [
+        30,
+        60,
+        30
+      ],
+      [
+        60,
+        90,
+        30
+      ],
+      [
+        90,
+        120,
+        30
+      ]
+    ],
+    "text": "未来 120 秒模拟严重事件预测\n\n分析岗影子评分，规则告警继续独立判级。\n\n电池 A01 · 评分时点 回放第 120 秒\n\n模型\t输出类型\t本窗预测值\t复核阈值\t复核判断\n逻辑回归（基线）\np1-logit-v2\n\t事件概率\t99.7843%\t98.7503%\t达到复核阈值\n普通线性回归\np1-ols-v1\n\t线性风险分\t0.986129\t0.942607\t达到复核阈值\n梯度提升树\np1-gradient-v1\n\t事件概率\t99.6532%\t99.6532%\t达到复核阈值\n输入窗口\n窗口索引\t回放区间（秒）\t工况\t有效采样数\t最高温度 °C\t温升 °C/min\t电芯压差 mV\n1\t[30, 60)\t充电\t30 · 有效\t24.61\t0.041\t10.8\n2\t[60, 90)\t充电\t30 · 有效\t24.66\t0.190\t10.8\n3\t[90, 120)\t充电\t30 · 有效\t25.63\t2.034\t31.6"
+  },
+  "step2": {
+    "ticket": "WO-1E5E67CD35",
+    "event": "EV-C9FB119BDC",
+    "from": "yellow",
+    "to": "red"
+  },
+  "step3": {
+    "history": [
+      "pending",
+      "assigned",
+      "reviewed",
+      "closed"
+    ],
+    "otherOwner": 404,
+    "otherSiteEvent": 404,
+    "eastQueueContainsTicket": false
+  },
+  "step4": {
+    "batches": [
+      {
+        "batch": "A",
+        "total": 20,
+        "pack_ids": [
+          "A01",
+          "A02",
+          "A03",
+          "A04",
+          "A05",
+          "A06",
+          "A07",
+          "A08",
+          "A09",
+          "A10",
+          "A11",
+          "A12",
+          "A13",
+          "A14",
+          "A15",
+          "A16",
+          "A17",
+          "A18",
+          "A19",
+          "A20"
+        ],
+        "affected_packs": [
+          "A01",
+          "A02",
+          "A03",
+          "A04",
+          "A05"
+        ],
+        "confirmed_packs": [
+          "A01"
+        ],
+        "event_ids": [
+          "EV-C9FB119BDC",
+          "EV-E1A5137162",
+          "EV-6E47E208B0",
+          "EV-732708C4E9",
+          "EV-5E2EBE8967"
+        ],
+        "ticket_ids": [
+          "WO-1E5E67CD35",
+          "WO-3FAAD2EF23",
+          "WO-9E8B173DB5",
+          "WO-365157731B",
+          "WO-5F6C78CC96"
+        ],
+        "observed": 20,
+        "affected": 5,
+        "confirmed": 1,
+        "rate": 0.25
+      },
+      {
+        "batch": "B",
+        "total": 20,
+        "pack_ids": [
+          "B01",
+          "B02",
+          "B03",
+          "B04",
+          "B05",
+          "B06",
+          "B07",
+          "B08",
+          "B09",
+          "B10",
+          "B11",
+          "B12",
+          "B13",
+          "B14",
+          "B15",
+          "B16",
+          "B17",
+          "B18",
+          "B19",
+          "B20"
+        ],
+        "affected_packs": [
+          "B01"
+        ],
+        "confirmed_packs": [],
+        "event_ids": [
+          "EV-28F181ABA5"
+        ],
+        "ticket_ids": [
+          "WO-11878A0617"
+        ],
+        "observed": 20,
+        "affected": 1,
+        "confirmed": 0,
+        "rate": 0.05
+      }
+    ],
+    "signal": "QS-3B403BD179"
+  },
+  "step5": {
+    "id": "CI-DABDD7DE49",
+    "signal": "QS-3B403BD179",
+    "comparison": [
+      {
+        "detected": 6,
+        "expected": 6,
+        "false_alarms": 0,
+        "mean_delay_seconds": 90,
+        "mean_lead_seconds": 75,
+        "missed": 0,
+        "rule_version": "battery-rules-v1",
+        "seed": 20261204
+      },
+      {
+        "detected": 6,
+        "expected": 6,
+        "false_alarms": 0,
+        "mean_delay_seconds": 90,
+        "mean_lead_seconds": 75,
+        "missed": 0,
+        "rule_version": "battery-rules-v2-candidate",
+        "seed": 20261204
+      },
+      {
+        "detected": 6,
+        "expected": 6,
+        "false_alarms": 0,
+        "mean_delay_seconds": 90,
+        "mean_lead_seconds": 75,
+        "missed": 0,
+        "rule_version": "battery-rules-v1",
+        "seed": 20280131
+      },
+      {
+        "detected": 6,
+        "expected": 6,
+        "false_alarms": 0,
+        "mean_delay_seconds": 90,
+        "mean_lead_seconds": 75,
+        "missed": 0,
+        "rule_version": "battery-rules-v2-candidate",
+        "seed": 20280131
+      }
+    ],
+    "result": "已核对两种子、两版规则的模拟检出、漏报、误报与提前量。"
+  },
+  "pass": true
+}

@@ -1,0 +1,12 @@
+<resources>
+    <!-- 深色主题：系统切换到夜间模式时启用（Android 9 及以上）。
+         取色与网页端 tokens.css 的暗色令牌一致。 -->
+    <style name="OwnerTheme" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:colorAccent">#62D0A2</item>
+        <item name="android:windowBackground">#0E1614</item>
+        <item name="android:statusBarColor">#0E1614</item>
+        <item name="android:navigationBarColor">#0E1614</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+</resources>

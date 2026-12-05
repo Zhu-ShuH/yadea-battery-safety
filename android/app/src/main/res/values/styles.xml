@@ -1,11 +1,11 @@
-<?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- 亮色主题：取色与网页端 tokens.css 的亮色令牌一致。 -->
     <style name="OwnerTheme" parent="@android:style/Theme.Material.Light.NoActionBar">
         <item name="android:fontFamily">sans</item>
-        <item name="android:colorAccent">#076548</item>
-        <item name="android:windowBackground">#F1F5F2</item>
-        <item name="android:statusBarColor">#12382D</item>
-        <item name="android:navigationBarColor">#12382D</item>
+        <item name="android:colorAccent">#116047</item>
+        <item name="android:windowBackground">#EEF3F1</item>
+        <item name="android:statusBarColor">#112F2A</item>
+        <item name="android:navigationBarColor">#112F2A</item>
         <item name="android:windowLightStatusBar">false</item>
     </style>
 </resources>
