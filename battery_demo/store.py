@@ -8,7 +8,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from uuid import uuid4
 
-from . import engine
+from . import engine, prediction
 
 SITES = [
     {"id": "north", "label": "城北服务站（模拟）"},
@@ -16,6 +16,8 @@ SITES = [
     {"id": "south", "label": "城南服务站（模拟）"},
 ]
 OUTCOMES = {"confirmed": "确认异常", "not_found": "未发现异常", "data_issue": "数据问题"}
+OWNER_PROGRESS = {"create": "pending", "reopen": "pending", "assign": "assigned",
+                  "review": "reviewed", "close": "closed"}
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS settings (
@@ -116,6 +118,18 @@ class Store:
     def close(self):
         with self.lock:
             self.db.close()
+
+    def ticket_access_mode(self, configured=None):
+        """Persist the strongest configured access mode across restarts."""
+        with self.lock, self.db:
+            if configured:
+                self.db.execute(
+                    """INSERT INTO settings(key,value) VALUES ('ticket_access_enabled',?)
+                       ON CONFLICT(key) DO UPDATE SET value='roles'
+                       WHERE excluded.value='roles' AND settings.value!='roles'""", (configured,)
+                )
+            row = self.db.execute("SELECT value FROM settings WHERE key='ticket_access_enabled'").fetchone()
+            return row["value"] if row else None
 
     def model_settings(self):
         with self.lock:
@@ -289,6 +303,39 @@ class Store:
             return "charge_dual_signal"
         return "charge_temperature" if "temperature_rise" in confirmed else "charge_voltage_spread"
 
+    def prediction(self, replay_id, battery_id, *, as_of_window=None):
+        """Score only committed evidence at the selected window (zero-based)."""
+        with self.lock:
+            # SQLite starts a read snapshot at the first SELECT. A savepoint
+            # keeps it across queries and also works inside an existing transaction.
+            self.db.execute("SAVEPOINT read_prediction")
+            try:
+                replay = self._one("SELECT completed_windows FROM replays WHERE id=?",
+                                   (replay_id,), "回放不存在")
+                self._one("SELECT battery_id FROM packs WHERE replay_id=? AND battery_id=?",
+                          (replay_id, battery_id), "当前回放中找不到电池")
+                latest = replay["completed_windows"] - 1
+                if as_of_window is not None and (type(as_of_window) is not int or not 0 <= as_of_window <= latest):
+                    raise StoreError(422, "请选择当前回放已提交的窗口（从 0 开始）")
+                index = latest if as_of_window is None else as_of_window
+                size = engine.WINDOW_SECONDS
+                rows = self.db.execute(
+                    """SELECT w.idx,w.valid,w.mode,w.feature,
+                              (SELECT COUNT(*) FROM samples s WHERE s.replay_id=w.replay_id
+                               AND s.battery_id=w.battery_id AND s.seq>=w.idx*?
+                               AND s.seq<(w.idx+1)*?) AS frame_count
+                       FROM windows w WHERE w.replay_id=? AND w.battery_id=? AND w.idx BETWEEN ? AND ?""",
+                    (size, size, replay_id, battery_id, max(0, index - 2), index),
+                ).fetchall()
+                sample = self.db.execute(
+                    """SELECT seq,payload FROM samples WHERE replay_id=? AND battery_id=?
+                       AND seq>=? AND seq<? ORDER BY seq DESC LIMIT 1""",
+                    (replay_id, battery_id, index * size, (index + 1) * size),
+                ).fetchone()
+            finally:
+                self.db.execute("RELEASE read_prediction")
+        return prediction.build_prediction(replay_id, battery_id, index, {r["idx"]: r for r in rows}, sample)
+
     def state(self, battery_id=None, replay_id=None):
         with self.lock:
             replay = self._latest(replay_id)
@@ -358,13 +405,31 @@ class Store:
                 "notifications": [dict(r) for r in alerts],
             }
 
-    def event(self, event_id):
+    def workbench_state(self, battery_id, replay_id, *, site=None, controls=False):
+        """The business workbenches need replay context but no fleet telemetry."""
+        with self.lock:
+            if site and (battery_id or replay_id):
+                self._one(
+                    """SELECT 1 FROM tickets t JOIN events e ON e.id=t.event_id WHERE t.site=?
+                       AND (? IS NULL OR e.replay_id=?) AND (? IS NULL OR e.battery_id=?)
+                       LIMIT 1""", (site, replay_id, replay_id, battery_id, battery_id), "回放或电池不可见",
+                )
+            replay = self._public_replay(self._latest(replay_id))
+            if not controls:
+                replay = {k: replay[k] for k in ("id", "status", "completed_windows", "total_windows", "window_seconds")}
+            return {
+                "replay": replay, "packs": [], "selected": None, "notifications": [], "counts": {},
+                "scenarios": [{"id": key, "label": label} for key, label in engine.SCENARIOS.items()] if controls else [],
+                "model_available": False,
+            }
+
+    def event(self, event_id, *, site=None):
         with self.lock:
             event = self._one(
                 """SELECT e.*,p.model,p.batch,p.firmware,t.id AS ticket_id
                    FROM events e JOIN packs p ON p.replay_id=e.replay_id AND p.battery_id=e.battery_id
-                   LEFT JOIN tickets t ON t.event_id=e.id WHERE e.id=?""",
-                (event_id,), "风险事件不存在",
+                   LEFT JOIN tickets t ON t.event_id=e.id WHERE e.id=? AND (? IS NULL OR t.site=?)""",
+                (event_id, site, site), "风险事件不存在",
             )
             idx = event["trigger_window"]
             rows = self.db.execute(
@@ -388,50 +453,151 @@ class Store:
         )
 
     def _ensure_ticket(self, event_id, detail):
-        existing = self.db.execute("SELECT id FROM tickets WHERE event_id=?", (event_id,)).fetchone()
-        if existing:
-            return existing["id"]
         ticket_id = new_id("WO")
-        self.db.execute(
-            "INSERT INTO tickets(id,event_id,status,created_at) VALUES (?,?,'pending',?)", (ticket_id, event_id, now())
+        inserted = self.db.execute(
+            """INSERT INTO tickets(id,event_id,status,created_at) VALUES (?,?,'pending',?)
+               ON CONFLICT(event_id) DO NOTHING""", (ticket_id, event_id, now())
         )
+        if inserted.rowcount == 0:
+            return self._one("SELECT id FROM tickets WHERE event_id=?", (event_id,))["id"]
         self._history(ticket_id, "created", "create", detail)
         return ticket_id
 
+    def _request_ticket_id(self, event_id, battery_ids=None):
+        # Reserve the writer before checking event status. Other connections can
+        # advance the replay, resolve an event, or request this same ticket.
+        if not self.db.in_transaction:
+            self.db.execute("BEGIN IMMEDIATE")
+        sql = """SELECT e.status,t.id AS ticket_id FROM events e
+                 LEFT JOIN tickets t ON t.event_id=e.id WHERE e.id=?"""
+        args = [event_id]
+        if battery_ids is not None:
+            if not battery_ids:
+                raise StoreError(404, "风险事件不存在")
+            sql += " AND e.battery_id IN (" + ",".join("?" for _ in battery_ids) + ")"
+            args.extend(battery_ids)
+        event = self._one(sql, args, "风险事件不存在")
+        if event["ticket_id"] is not None:
+            return event["ticket_id"]
+        if event["status"] != "active":
+            raise StoreError(409, "该风险事件已恢复")
+        return self._ensure_ticket(event_id, "用户提交核查请求")
+
     def request_ticket(self, event_id):
         with self.lock, self.db:
-            event = self._one("SELECT * FROM events WHERE id=?", (event_id,), "风险事件不存在")
-            if event["status"] != "active":
-                existing = self.db.execute("SELECT id FROM tickets WHERE event_id=?", (event_id,)).fetchone()
-                if existing:
-                    return self._ticket(existing["id"])
-                raise StoreError(409, "该风险事件已恢复")
-            return self._ticket(self._ensure_ticket(event_id, "用户提交核查请求"))
+            return self._ticket(self._request_ticket_id(event_id))
 
-    def _ticket(self, ticket_id):
+    def _owner_tickets(self, battery_ids, ticket_id=None):
+        """Public projection shared by the owner list, detail and request."""
+        if not battery_ids:
+            return []
+        params = list(battery_ids)
+        marks = ",".join("?" for _ in params)
+        sql = f"""SELECT t.id,t.event_id,e.battery_id,e.replay_id,t.status,t.created_at,h.action,h.ts
+                  FROM tickets t JOIN events e ON e.id=t.event_id
+                  LEFT JOIN ticket_history h ON h.ticket_id=t.id
+                  WHERE e.battery_id IN ({marks})"""
+        if ticket_id is not None:
+            sql += " AND t.id=?"
+            params.append(ticket_id)
+        sql += " ORDER BY t.rowid DESC,h.id"
+        tickets = {}
+        for row in self.db.execute(sql, params):
+            if row["id"] not in tickets:
+                item = {k: row[k] for k in ("id", "event_id", "battery_id", "replay_id", "status")}
+                tickets[row["id"]] = {**item, "updated_at": row["created_at"], "history": []}
+            stage = OWNER_PROGRESS.get(row["action"])
+            if stage is not None:
+                ticket = tickets[row["id"]]
+                ticket["history"].append({"status": stage, "ts": row["ts"]})
+                ticket["updated_at"] = row["ts"]
+        return list(tickets.values())
+
+    def owner_ticket(self, battery_ids, ticket_id):
+        if not ticket_id:
+            raise StoreError(404, "工单不存在")
+        with self.lock:
+            matches = self._owner_tickets(battery_ids, ticket_id)
+            if not matches:
+                raise StoreError(404, "工单不存在")
+            return matches[0]
+
+    def owner_request(self, battery_ids, event_id):
+        battery_ids = tuple(battery_ids)
+        with self.lock, self.db:
+            ticket_id = self._request_ticket_id(event_id, battery_ids)
+            return self.owner_ticket(battery_ids, ticket_id)
+
+    def owner_overview(self, battery_ids):
+        """Look up each bound pack's latest replay and all of its service cases."""
+        battery_ids = tuple(battery_ids)
+        if not battery_ids:
+            return {"batteries": [], "tickets": []}
+        marks = ",".join("?" for _ in battery_ids)
+        with self.lock:
+            self.db.execute("SAVEPOINT read_owner_overview")
+            try:
+                rows = self.db.execute(
+                    f"""WITH history AS (
+                            SELECT p.battery_id,p.replay_id,r.completed_windows,
+                                   ROW_NUMBER() OVER (PARTITION BY p.battery_id ORDER BY r.rowid DESC) AS recency
+                            FROM packs p JOIN replays r ON r.id=p.replay_id WHERE p.battery_id IN ({marks})
+                        )
+                        SELECT p.battery_id,p.replay_id,COALESCE(e.severity,'normal') AS severity,
+                               CASE WHEN e.status='active' THEN e.id END AS event_id,t.id AS ticket_id,
+                               CASE WHEN w.valid IS NULL THEN 'waiting' WHEN w.valid=1 THEN 'valid'
+                                    ELSE 'insufficient' END AS data_status
+                        FROM history p LEFT JOIN windows w ON w.replay_id=p.replay_id
+                             AND w.battery_id=p.battery_id AND w.idx=p.completed_windows-1
+                        LEFT JOIN events e ON e.id=(
+                            SELECT id FROM events WHERE replay_id=p.replay_id AND battery_id=p.battery_id
+                            AND (status='active' OR (severity='red' AND episode_ended=0))
+                            ORDER BY CASE severity WHEN 'red' THEN 0 ELSE 1 END,trigger_window DESC LIMIT 1
+                        )
+                        LEFT JOIN tickets t ON t.event_id=e.id
+                        WHERE p.recency=1 ORDER BY p.battery_id""", battery_ids,
+                ).fetchall()
+                return {"batteries": [dict(r) for r in rows], "tickets": self._owner_tickets(battery_ids)}
+            finally:
+                self.db.execute("RELEASE read_owner_overview")
+
+    def _ticket(self, ticket_id, *, site=None):
         row = self._one(
             """SELECT t.*,e.battery_id,e.severity,e.replay_id,p.batch
                FROM tickets t JOIN events e ON e.id=t.event_id JOIN packs p
-               ON e.replay_id=p.replay_id AND e.battery_id=p.battery_id WHERE t.id=?""",
-            (ticket_id,), "工单不存在",
+               ON e.replay_id=p.replay_id AND e.battery_id=p.battery_id
+               WHERE t.id=? AND (? IS NULL OR t.site=?)""",
+            (ticket_id, site, site), "工单不存在",
         )
         row["history"] = [dict(r) for r in self.db.execute(
             "SELECT action,ts,detail FROM ticket_history WHERE ticket_id=? ORDER BY id", (ticket_id,)
         )]
         return row
 
-    def tickets(self, replay_id=None):
+    def tickets(self, replay_id=None, *, all_replays=False, site=None):
         with self.lock:
-            run = self._latest(replay_id)["id"]
+            if replay_id and site:
+                self._one("""SELECT 1 FROM tickets t JOIN events e ON e.id=t.event_id
+                             WHERE t.site=? AND e.replay_id=? LIMIT 1""",
+                          (site, replay_id), "回放不存在")
+            run = None if all_replays else self._latest(replay_id)["id"]
             ids = self.db.execute(
                 """SELECT t.id FROM tickets t JOIN events e ON e.id=t.event_id
-                   WHERE e.replay_id=? ORDER BY CASE t.status WHEN 'closed' THEN 1 ELSE 0 END, t.rowid""", (run,)
+                   WHERE (? IS NULL OR e.replay_id=?) AND (? IS NULL OR t.site=?)
+                   ORDER BY CASE t.status WHEN 'closed' THEN 1 ELSE 0 END, t.rowid""", (run, run, site, site),
             ).fetchall()
-            return {"tickets": [self._ticket(row["id"]) for row in ids], "sites": SITES}
+            return {"tickets": [self._ticket(row["id"], site=site) for row in ids],
+                    "sites": [s for s in SITES if site is None or s["id"] == site]}
 
-    def ticket_action(self, ticket_id, body):
+    def ticket_action(self, ticket_id, body, *, site=None):
         with self.lock, self.db:
-            row = self._ticket(ticket_id)
+            if not self.db.in_transaction:
+                self.db.execute("BEGIN IMMEDIATE")
+            row = self._ticket(ticket_id, site=site)
+            if site is not None and body["action"] == "assign":
+                raise StoreError(403, "网点不可指派工单")
+            if site is not None and body.get("site", site) != site:
+                raise StoreError(403, "网点不可更改工单归属")
             request_id = body["request_id"]
             body = {key: value for key, value in body.items() if key != "request_id"}
             prior = self.db.execute(
@@ -446,11 +612,11 @@ class Store:
             if row["status"] != expected:
                 raise StoreError(409, "工单状态已变化，请刷新后重试")
             if action == "assign":
-                site = next((s for s in SITES if s["id"] == body.get("site")), None)
-                if site is None:
+                target_site = next((s for s in SITES if s["id"] == body.get("site")), None)
+                if target_site is None:
                     raise StoreError(422, "请选择模拟网点")
-                self.db.execute("UPDATE tickets SET status='assigned',site=? WHERE id=?", (site["id"], ticket_id))
-                detail = f"指派至{site['label']}"
+                self.db.execute("UPDATE tickets SET status='assigned',site=? WHERE id=?", (target_site["id"], ticket_id))
+                detail = f"指派至{target_site['label']}"
             elif action == "review":
                 outcome = OUTCOMES.get(body.get("outcome"))
                 evidence = (body.get("evidence") or "").strip()
@@ -530,13 +696,20 @@ class Store:
                     (rate_difference, run, batch["batch"]),
                 )
 
-    def quality(self, replay_id=None):
+    def quality(self, replay_id=None, *, summary_only=False):
         with self.lock:
             replay = self._latest(replay_id)
             packs, batches = self._batches(replay["id"])
             signals = [self._signal_to_public(r) for r in self.db.execute(
-                "SELECT * FROM signals WHERE replay_id=? ORDER BY batch", (replay["id"],)
+                """SELECT s.*, (SELECT i.id FROM improvements i WHERE i.signal_id=s.id
+                                ORDER BY i.rowid DESC LIMIT 1) AS improvement_id
+                   FROM signals s WHERE s.replay_id=? ORDER BY s.batch""", (replay["id"],)
             )]
+            if summary_only:
+                batches = [{k: b[k] for k in ("batch", "total", "observed", "affected", "confirmed", "rate")}
+                           for b in batches]
+                signals = [{k: s[k] for k in ("id", "batch", "baseline_batch", "difference", "status", "improvement_id")}
+                           for s in signals]
             return {"model": packs[0]["model"], "firmware": packs[0]["firmware"], "mode": "charge",
                     "observed_window_range": [0, replay["completed_windows"]], "batches": batches,
                     "signals": signals}

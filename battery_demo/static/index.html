@@ -10,6 +10,7 @@
   <title>电池安全预警平台 · G15</title>
   <link rel="stylesheet" href="/static/styles.css">
   <link rel="stylesheet" href="/static/model.css">
+  <script defer src="/static/prediction.js"></script>
   <script defer src="/static/app.js"></script>
   <script defer src="/static/model.js"></script>
 </head>
@@ -17,11 +18,11 @@
   <a class="skip-link" href="#workspace">跳转到工作区</a>
   <div class="app-shell">
     <aside class="sidebar" aria-label="主导航">
-      <a class="brand" href="#user" aria-label="电池安全预警平台首页">
+      <a class="brand" href="/console" aria-label="电池安全预警平台首页">
         <span class="brand-mark" aria-hidden="true"><span></span></span>
         <span class="brand-copy"><strong>电池安全预警</strong><small>G15 风险预警智能体</small></span>
       </a>
-      <div class="nav-block">
+      <div class="nav-block" hidden>
         <p class="nav-heading">业务工作区</p>
         <nav class="nav-list" id="role-nav" aria-label="业务工作区">
           <a href="#user" data-view="user" aria-current="page"><span class="nav-icon icon-vehicle" aria-hidden="true"></span><span>用户端</span></a>
@@ -39,12 +40,22 @@
 
     <div class="main-shell">
       <header class="topbar">
-        <div class="topbar-location"><span>电池安全预警平台</span><span class="crumb-divider" aria-hidden="true">/</span><strong id="crumb-view">用户端</strong></div>
-        <div class="topbar-status"><button id="model-setup" class="button button-secondary" type="button">模型接入</button><span class="env-badge"><span aria-hidden="true"></span>演示环境</span></div>
+        <div class="topbar-location"><span>电池安全预警平台</span><span class="crumb-divider" aria-hidden="true">/</span><strong id="crumb-view">工作台</strong></div>
+        <div class="topbar-status"><button id="staff-logout" class="button button-secondary" type="button" hidden>退出员工会话</button><button id="model-setup" class="button button-secondary" type="button" hidden>模型接入</button><span class="env-badge"><span aria-hidden="true"></span>演示环境</span></div>
       </header>
 
       <main id="workspace" class="workspace" tabindex="-1">
-        <section class="replay" aria-labelledby="replay-heading">
+        <section id="staff-access" class="panel staff-access" aria-labelledby="staff-access-title" hidden>
+          <h1 id="staff-access-title">员工登录</h1>
+          <p>使用员工访问令牌进入工作台。</p>
+          <form id="staff-form" class="form-stack" autocomplete="off">
+            <label class="form-field" for="staff-token"><span>员工访问令牌</span>
+              <input id="staff-token" type="password" required autocomplete="off" spellcheck="false" autocapitalize="none"></label>
+            <p id="staff-feedback" class="form-message" role="status" hidden></p>
+            <div class="form-actions"><button class="button button-primary" type="submit">进入工作台</button></div>
+          </form>
+        </section>
+        <section class="replay" aria-labelledby="replay-heading" hidden>
           <div class="replay-main">
             <div class="replay-label"><span class="mini-icon icon-replay" aria-hidden="true"></span><h2 id="replay-heading">仿真回放</h2></div>
             <label class="replay-field">
@@ -53,6 +64,7 @@
             </label>
             <div class="replay-controls">
               <button id="play" class="button button-primary" type="button" disabled><span class="play-shape" aria-hidden="true"></span><span>开始回放</span></button>
+              <button id="step" class="button button-secondary" type="button" hidden disabled>单步推进</button>
               <label class="speed-field"><span class="sr-only">回放倍速</span><select id="speed" aria-label="回放倍速"><option value="1">1×</option><option value="5" selected>5×</option><option value="10">10×</option><option value="20">20×</option><option value="30">30×</option></select></label>
               <button id="reset" class="button button-icon" type="button" aria-label="重置回放" title="重置回放" disabled><span class="reset-shape" aria-hidden="true">↺</span></button>
             </div>
@@ -67,7 +79,7 @@
         <div class="connection-error" id="connection-error" hidden role="alert"><span></span><button class="button button-secondary" type="button" id="retry">重试连接</button></div>
 
         <header class="page-intro" data-enter>
-          <div><h1 id="view-title">我的电池</h1><p id="view-description">查看电池状态、风险提醒及服务进度。</p></div>
+          <div><h1 id="view-title">正在连接工作台</h1><p id="view-description"></p></div>
           <div class="view-controls" id="view-controls"></div>
         </header>
 
@@ -78,5 +90,10 @@
       </main>
     </div>
   </div>
+  <dialog id="ticket-evidence" aria-labelledby="ticket-evidence-title">
+    <header class="panel-head"><h2 id="ticket-evidence-title" tabindex="-1">工单告警依据</h2>
+      <button type="button" class="button button-secondary" data-evidence-close>关闭</button></header>
+    <div class="stack-grid" data-evidence-body></div>
+  </dialog>
 </body>
 </html>

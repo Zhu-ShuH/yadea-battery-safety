@@ -1,0 +1,2 @@
+# The frozen model records SHA-256 checksums of the original CSV bytes.
+*.csv -text whitespace=trailing-space,space-before-tab,cr-at-eol
