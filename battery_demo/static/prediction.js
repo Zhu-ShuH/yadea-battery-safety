@@ -43,40 +43,58 @@ function createAnalysisPrediction(anchor) {
       (retry ? '<button type="button" class="button button-secondary prediction-retry" data-prediction-retry>重新读取</button>' : "");
   }
 
+  function modelComparison(models) {
+    const names = {
+      "p1-logit-v2": "逻辑回归（基线）", "p1-ols-v1": "普通线性回归", "p1-gradient-v1": "梯度提升树",
+    };
+    const rows = models.map(model => {
+      const probability = model.output_kind === "probability";
+      if (!probability && model.output_kind !== "linear_score") throw new Error("未知模型输出。");
+      const modelName = `<strong>${shown(names[model.model_id])}</strong><small class="prediction-model-id">${shown(model.model_id)}</small>`;
+      const kind = probability ? "事件概率" : "线性风险分";
+      if (model.status === "model_unavailable") return { cells: [modelName, kind, "—", "—", status("unknown", "模型不可用")] };
+      if (model.status !== "available" || !isNumber(model.score) || !isNumber(model.threshold) ||
+          typeof model.flagged !== "boolean") throw new Error("模型评分不完整。");
+      const format = value => {
+        if (!probability) return fixed(value, 6);
+        const display = percent(value, 4);
+        if (value > 0 && display === "0.0000%") return "&lt; 0.0001%";
+        if (value < 1 && display === "100.0000%") return "&gt; 99.9999%";
+        return display;
+      };
+      return { cells: [modelName, kind, format(model.score), format(model.threshold),
+        status(model.flagged ? "yellow" : "unknown", model.flagged ? "达到复核阈值" : "低于复核阈值")] };
+    });
+    return table(["模型", "输出类型", "本窗预测值", "复核阈值", "复核判断"], rows, "同一窗口的模型预测对照");
+  }
+
   function result(data) {
     const windows = getList(data.windows);
-    const available = data.status === "available";
-    if (available && (!isNumber(data.score) || !isNumber(data.threshold) || typeof data.flagged !== "boolean" ||
-        windows.length !== 3 || windows.at(-1).end_seq !== data.end_seq_excl)) {
-      throw new Error("评分响应缺少必要字段。");
-    }
-    const meta = `<p class="prediction-note">电池 ${shown(data.battery_id)} · 模型 ${shown(data.model_id)} ·
+    const meta = `<p class="prediction-note">电池 ${shown(data.battery_id)} ·
       评分时点 ${isNumber(data.end_seq_excl) ? `回放第 ${data.end_seq_excl} 秒` : "尚无封口窗口"}</p>`;
-    if (data.status === "model_unavailable") {
-      message("模型不可用。请服务负责人检查部署的模型参数后重试。", true);
-      body().insertAdjacentHTML("beforeend", meta);
-      return;
-    }
-    const afterRed = data.status === "outside_model_scope" && data.reason === "red_alert_observed";
-    if (!available && !afterRed && data.status !== "insufficient_data") throw new Error("无法识别评分状态。");
     const reasons = {
       missing_window: "输入范围内有缺失窗口。", invalid_window: "输入范围内有窗口的有效采样不足。",
       non_charging_window: "输入范围内含非充电窗口。", missing_measurement: "窗口缺少必需的遥测指标。",
       invalid_last_sample: "末窗缺少有效的荷电状态或电流采样。",
     };
-    const probability = data.score > 0 && data.score < 0.0001 ? "&lt; 0.01%" :
-      data.score < 1 && data.score > 0.9999 ? "&gt; 99.99%" : percent(data.score, 2);
     const scopeNote = isNumber(data.first_red_end_seq)
       ? `<p class="prediction-note">本回放第 ${shown(data.first_red_end_seq)} 秒已触发规则红警。模型只估计首次严重事件，此后停止评分。</p>` : "";
     let summary;
-    if (available) {
-      summary = `<div class="prediction-reading"><div><span>首次严重事件预测概率</span><strong>${probability}</strong></div>
-          ${status(data.flagged ? "yellow" : "unknown", data.flagged ? "达到复核阈值" : "低于复核阈值")}</div>
-          <p class="prediction-note">校准阈值 ${percent(data.threshold, 4)}。概率达到该值时，供分析岗优先复核。</p>`;
-    } else if (afterRed) {
+    if (data.status === "available" || data.status === "model_unavailable") {
+      const models = data.models ?? [{ ...data, output_kind: "probability" }];
+      if (!Array.isArray(models) || !models.length || windows.length !== 3 || windows.at(-1).end_seq !== data.end_seq_excl) {
+        throw new Error("评分响应缺少模型或输入窗口。");
+      }
+      summary = modelComparison(models);
+      if (models.some(model => model.status === "model_unavailable")) {
+        summary += '<button type="button" class="button button-secondary prediction-retry" data-prediction-retry>重新读取模型</button>';
+      }
+    } else if (data.status === "outside_model_scope") {
       summary = '<p class="prediction-message" role="status"><strong>已观测到规则红警</strong> · 请查看该次告警的研判依据。</p>';
-    } else {
+    } else if (data.status === "insufficient_data") {
       summary = `<p class="prediction-message" role="status"><strong>数据不足</strong> · ${reasons[data.reason] ?? "需要同一电池连续三个有效充电窗口才能评分。"}</p>`;
+    } else {
+      throw new Error("无法识别评分状态。");
     }
     const evidence = windows.length ? table(["窗口索引", "回放区间（秒）", "工况", "有效采样数", "最高温度 °C", "温升 °C/min", "电芯压差 mV"],
       windows.map(row => ({ cells: [
@@ -85,7 +103,7 @@ function createAnalysisPrediction(anchor) {
         row.present === false ? "缺窗" : `${shown(row.valid_count)} · ${row.valid ? "有效" : "不足"}`,
         fixed(row.temp_max, 2), fixed(row.slope, 3), fixed(row.spread, 1),
       ] })), "预测输入窗口及有效采样") : "";
-    body().innerHTML = summary + scopeNote + meta + evidence;
+    body().innerHTML = meta + summary + scopeNote + (evidence ? '<h3 class="prediction-evidence-title">输入窗口</h3>' + evidence : "");
   }
 
   async function load() {

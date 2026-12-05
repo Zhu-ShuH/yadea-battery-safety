@@ -84,9 +84,17 @@ def test_department_endpoints_follow_the_session(client):
     replay_id = get_json(client, API + "/state", "dispatch")["replay"]["id"]
     prediction = API + "/prediction"
     params = {"replay_id": replay_id, "battery_id": "A01"}
-    assert get_json(client, prediction, "analyst", **params)["status"] == "available"
+    forecast = get_json(client, prediction, "analyst", **params)
+    assert forecast["status"] == "available"
+    model_ids = [item["model_id"] for item in forecast["models"]]
+    assert model_ids == ["p1-logit-v2", "p1-ols-v1", "p1-gradient-v1"]
     for name in ("dispatch", "north", "engineer", "quality", "owner-a"):
-        assert client.get(prediction, headers=auth(name), params=params).status_code == 403
+        denied = client.get(prediction, headers=auth(name), params=params)
+        assert denied.status_code == 403 and "models" not in denied.json()
+    overview = get_json(client, OWNER + "/overview", "owner-a")
+    encoded = json.dumps(overview)
+    for term in ["models", "model_id", "score", "threshold", "flagged", *model_ids]:
+        assert json.dumps(term) not in encoded
     post(client, f"{API}/replays/{replay_id}/control", "analyst", {"action": "step"}, 403)
 
     for name in ("engineer", "quality"):

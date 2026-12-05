@@ -2,8 +2,12 @@
 
 import argparse
 import json
-import math
+import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from battery_demo.forecast_models import linear_risk_score
 
 
 DATA = Path(__file__).resolve().parents[1] / "docs" / "课程报告" / "机器学习"
@@ -16,11 +20,7 @@ def linear_score(model, features):
     names = model["features"]
     if set(features) != set(names):
         raise ValueError("请提供模型列出的全部 14 项特征，并使用原始单位。")
-    values = [features[name] for name in names]
-    if not all(type(x) in (int, float) and math.isfinite(x) for x in values):
-        raise ValueError("每一项特征都必须是有限数值。")
-    terms = [x * w for x, w in zip(values, model["coef"], strict=True)]
-    return math.fsum([model["intercept"], *terms])
+    return linear_risk_score(model, [features[name] for name in names])
 
 
 def predict_observation(model, observation):

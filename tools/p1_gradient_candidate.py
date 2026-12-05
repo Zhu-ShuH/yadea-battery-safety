@@ -4,39 +4,16 @@ import argparse
 import hashlib
 import json
 import math
-import struct
+import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from battery_demo.forecast_models import tree_margin as raw_score, tree_probability as score
 
 
 DATA = Path(__file__).resolve().parents[1] / "docs" / "课程报告" / "机器学习"
 DEFAULT_PATH = DATA / "预测模型" / "梯度提升树.json"
-
-
-def raw_score(model, vector):
-    """Return the uncalibrated log odds for one eligible window in model feature order."""
-    if len(vector) != len(model["features"]) or not all(math.isfinite(v) for v in vector):
-        raise ValueError("Supply one finite measurement per model feature.")
-    # sklearn compares float32 input values against float64 tree thresholds.
-    float_format = f"={len(vector)}f"
-    values = struct.unpack(float_format, struct.pack(float_format, *vector))
-    margin = model["initial_log_odds"]
-    for nodes in model["trees"]:
-        node = nodes[0]
-        while isinstance(node, list):
-            feature, threshold, left, right = node
-            node = nodes[left if values[feature] <= threshold else right]
-        margin += model["hyperparameters"]["learning_rate"] * node
-    return margin
-
-
-def score(model, vector):
-    """Return the calibrated class-1 probability for one eligible window."""
-    sigmoid = model["sigmoid"]
-    log_odds = sigmoid["coef"] * raw_score(model, vector) + sigmoid["intercept"]
-    if log_odds >= 0:
-        return 1.0 / (1.0 + math.exp(-log_odds))
-    exp_odds = math.exp(log_odds)
-    return exp_odds / (1.0 + exp_odds)
 
 
 def export_tree(tree):
