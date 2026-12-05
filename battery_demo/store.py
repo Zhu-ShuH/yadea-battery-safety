@@ -293,12 +293,15 @@ class Store:
                 (idx, event_id),
             )
             ticket = self.db.execute("SELECT id,status FROM tickets WHERE event_id=?", (event_id,)).fetchone()
-            if ticket and ticket["status"] == "closed":
+            if ticket and ticket["status"] in ("closed", "reviewed"):
+                status = "assigned" if ticket["status"] == "reviewed" else "pending"
                 self.db.execute(
-                    "UPDATE tickets SET status='pending',site=NULL,outcome=NULL,evidence=NULL,measure=NULL WHERE id=?",
-                    (ticket["id"],),
+                    """UPDATE tickets SET status=?,site=CASE WHEN ?='pending' THEN NULL ELSE site END,
+                       outcome=NULL,evidence=NULL,measure=NULL WHERE id=?""",
+                    (status, status, ticket["id"]),
                 )
-                self._history(ticket["id"], f"upgrade-{idx}", "reopen", "升级为红警，重新进入待核查队列")
+                action = "assign" if status == "assigned" else "reopen"
+                self._history(ticket["id"], f"upgrade-{idx}", action, "升级为红警，请根据新告警重新核查；原核查记录保留在历史中")
         else:
             return
         self.db.execute(
@@ -547,6 +550,25 @@ class Store:
         with self.lock, self.db:
             ticket_id = self._request_ticket_id(event_id, battery_ids)
             return self.owner_ticket(battery_ids, ticket_id)
+
+    def owner_context(self, battery_ids, battery_id):
+        """Build a minimal consultation context from an authorized snapshot."""
+        if battery_id not in battery_ids:
+            raise StoreError(404, "电池记录不存在")
+        with self.lock:
+            packs = self.owner_overview((battery_id,))["batteries"]
+            if not packs:
+                raise StoreError(404, "电池记录不存在")
+            pack = packs[0]
+            replay = self._latest(pack["replay_id"])
+            window = self.db.execute(
+                "SELECT feature FROM windows WHERE replay_id=? AND battery_id=? AND idx=?",
+                (pack["replay_id"], battery_id, replay["completed_windows"] - 1),
+            ).fetchone()
+            feature = json.loads(window["feature"]) if window else {}
+            return {**pack, "source": "simulation", "replay_status": replay["status"],
+                    "observed_end_seq": feature.get("end_seq"),
+                    "metrics": {key: feature.get(key) for key in ("temp_max", "slope", "spread", "valid_count")}}
 
     def owner_overview(self, battery_ids):
         """Look up each bound pack's latest replay and all of its service cases."""

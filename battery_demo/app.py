@@ -13,9 +13,9 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-from . import engine, insights
+from . import engine, insights, owner_assistant
 from .evaluation import compare
 from .model_connection import ModelConnection
 from .store import Store, StoreError
@@ -57,6 +57,18 @@ class TicketAction(Input):
     outcome: Literal["confirmed", "not_found", "data_issue"] | None = None
     evidence: Annotated[str, Field(max_length=2000)] | None = None
     measure: Annotated[str, Field(max_length=2000)] | None = None
+
+
+class OwnerQuestion(Input):
+    battery_id: ShortText
+    question: Annotated[str, Field(min_length=1, max_length=1000)]
+    previous_topic: ShortText | None = None
+
+
+class OwnerPhoto(Input):
+    battery_id: ShortText
+    image_base64: Annotated[str, Field(min_length=1, max_length=5_592_408)]
+    consent: Literal[True]
 
 
 class ImprovementFields(Input):
@@ -190,6 +202,33 @@ def create_app(database=None, *, transport=None, auto_tick=True):
     def owner_ticket(ticket_id: str, request: Request,
                      batteries: Annotated[tuple[str, ...], Depends(owner_batteries)]):
         return get_store(request).owner_ticket(batteries, ticket_id)
+
+    @owner.post("/assistant")
+    def consult(body: OwnerQuestion, request: Request,
+                batteries: Annotated[tuple[str, ...], Depends(owner_batteries)]):
+        context = get_store(request).owner_context(batteries, body.battery_id)
+        return owner_assistant.answer(context, body.question, body.previous_topic)
+
+    @owner.get("/assistant/capabilities")
+    def assistant_capabilities(batteries: Annotated[tuple[str, ...], Depends(owner_batteries)]):
+        return {"chat_mode": "local_guidance", "photo_available": owner_assistant.photo_configuration() is not None,
+                "photo_max_bytes": owner_assistant.PHOTO_LIMIT,
+                "photo_notice": "照片经服务端去除元数据后发往运营方配置的视觉模型；本平台不保存照片。请仅上传仪表区域。"}
+
+    @owner.post("/assistant/photo")
+    async def dashboard_photo(request: Request,
+                              batteries: Annotated[tuple[str, ...], Depends(owner_batteries)]):
+        raw = bytearray()
+        async for chunk in request.stream():
+            raw.extend(chunk)
+            if len(raw) > 5_600_000:
+                raise StoreError(413, "图片请求过大，请缩小照片后重试。")
+        try:
+            body = OwnerPhoto.model_validate_json(raw)
+        except ValidationError as error:
+            raise StoreError(422, "请确认照片上传授权、电池编号及图片格式。") from error
+        get_store(request).owner_context(batteries, body.battery_id)
+        return await asyncio.to_thread(owner_assistant.read_dashboard, body.image_base64)
 
     @staff.get("/session")
     def session(employee: StaffIdentity):

@@ -1,0 +1,25 @@
+#owner-assistant { width: min(540px, calc(100% - 24px)); max-height: 90dvh; padding: 20px; border: 1px solid #d4dfd8; border-radius: 16px; color: #183d32; background: #fff; overflow-y: auto; }
+#owner-assistant::backdrop { background: #102d2966; }
+.assistant-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+#assistant-log { max-height: 34dvh; overflow-y: auto; margin-block: 12px; }
+.assistant-message { white-space: pre-wrap; overflow-wrap: anywhere; padding: 12px; margin-block: 10px; border-radius: 10px; background: #f0f5f1; }
+.assistant-user { background: #e8f0fb; }
+.assistant-message a { display: block; margin-top: 8px; }
+.assistant-questions { display: flex; flex-wrap: wrap; gap: 8px; margin-block: 12px; }
+#assistant-form { display: grid; gap: 8px; }
+#assistant-question { width: 100%; font: inherit; padding: 10px; border: 1px solid #b7c9bd; border-radius: 8px; }
+#owner-assistant details { border-top: 1px solid #d4dfd8; padding-block: 14px; margin-top: 12px; }
+#owner-assistant summary { cursor: pointer; font-weight: 650; }
+#owner-assistant input[type=file] { width: 100%; }
+.assistant-consent { display: flex; gap: 8px; margin-block: 12px; align-items: flex-start; }
+.battery-scene { height: 210px; perspective: 700px; overflow: hidden; display: grid; place-items: center; }
+#battery-assembly { width: 160px; height: 110px; transform-style: preserve-3d; transform: rotateX(-28deg) rotateY(-25deg); }
+.battery-cell { position: absolute; width: 24px; height: 64px; transform-style: preserve-3d; }
+.battery-face { position: absolute; display: grid; place-items: center; width: 24px; height: 64px; background: #96c4b3; border: 1px solid #335b4c; font-size: 11px; color: #163b2d; backface-visibility: hidden; }
+.battery-front { transform: translateZ(12px); }
+.battery-back { transform: rotateY(180deg) translateZ(12px); }
+.battery-left { transform: rotateY(-90deg) translateZ(12px); }
+.battery-right { transform: rotateY(90deg) translateZ(12px); }
+.battery-top { height: 24px; background: #c8d9d2; transform: translateY(-12px) rotateX(90deg); }
+.battery-bottom { height: 24px; transform: translateY(52px) rotateX(-90deg); }
+#owner-assistant input[type=range] { width: 100%; }

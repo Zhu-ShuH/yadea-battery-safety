@@ -8,6 +8,8 @@
   <title>电安卫士 · 车主服务</title>
   <link rel="stylesheet" href="/static/styles.css">
   <link rel="stylesheet" href="/static/owner.css">
+  <link rel="stylesheet" href="/static/owner-assistant.css">
+  <script defer src="/static/owner-assistant.js"></script>
   <script defer src="/static/owner.js"></script>
 </head>
 <body class="owner-page">
@@ -94,6 +96,32 @@
       </svg>工单
     </button>
   </nav>
+  <dialog id="owner-assistant" aria-labelledby="assistant-title">
+    <div class="assistant-heading"><h2 id="assistant-title">电池小助手</h2><button class="button button-secondary" type="button" id="assistant-close">关闭</button></div>
+    <p id="assistant-context" class="hint"></p>
+    <p class="hint">本地知识问答 · 根据当前电池记录提供核查建议</p>
+    <div id="assistant-log" role="log" aria-label="咨询记录" aria-live="polite"></div>
+    <div id="assistant-questions" class="assistant-questions"></div>
+    <form id="assistant-form">
+      <label for="assistant-question">描述问题</label>
+      <textarea id="assistant-question" maxlength="1000" rows="2" required placeholder="例如充电时发热，应该核查什么？"></textarea>
+      <button class="button button-primary" id="assistant-send" type="submit">发送</button>
+    </form>
+    <p id="assistant-error" class="notice" role="status" hidden></p>
+    <details><summary>识别仪表照片</summary>
+      <p id="assistant-photo-notice" class="hint">正在检查识别服务…</p>
+      <label for="assistant-photo">选择仪表照片，最大 4 MB</label>
+      <input id="assistant-photo" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" disabled>
+      <label class="assistant-consent"><input id="assistant-consent" type="checkbox">同意将这张照片发给服务配置的视觉模型。照片应仅含仪表区域。</label>
+      <button type="button" id="assistant-read-photo" class="button button-secondary" disabled>识别照片</button>
+    </details>
+    <details><summary>电池结构 3D 演示</summary>
+      <p class="hint">13 个串联单元的概念示意。位置与尺寸为演示设定，单元颜色仅用于区分部件。</p>
+      <div class="battery-scene" role="img" aria-label="可旋转和展开的电池单元结构示意"><div id="battery-assembly"></div></div>
+      <label for="battery-rotation">旋转角度</label><input id="battery-rotation" type="range" min="-180" max="180" value="-25">
+      <label for="battery-explode">展开间距</label><input id="battery-explode" type="range" min="0" max="18" value="0">
+    </details>
+  </dialog>
   </div>
 </body>
 </html>

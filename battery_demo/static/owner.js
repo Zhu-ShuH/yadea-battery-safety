@@ -67,6 +67,7 @@
       button.dataset.battery = pack.battery_id;
       card.append(button);
     }
+    card.append(action("咨询电池小助手", "consultBattery", pack.battery_id));
     return card;
   }
 
@@ -145,6 +146,7 @@
     section = "batteries";
     writing = false;
     uncertain.clear();
+    window.ownerAssistant?.reset();
     for (const id of ["pack-list", "ticket-list", "retry-list", "timeline", "detail-id", "detail-stage", "detail-battery"]) {
       el(id).replaceChildren();
     }
@@ -221,6 +223,7 @@
       if (!pack || typeof pack.battery_id !== "string") throw new Error("电池记录格式异常");
     }
     data.tickets.forEach(validateTicket);
+    for (const ticket of data.tickets) uncertain.delete(ticket.event_id);
     const first = !summary;
     const changed = first || JSON.stringify(data) !== JSON.stringify(summary);
     summary = data;
@@ -339,6 +342,9 @@
     const target = event.target.closest("button");
     if (!target || writing) return;
     if (target.dataset.requestEvent) submit(target.dataset.requestEvent, target.dataset.battery);
+    else if (target.dataset.consultBattery) {
+      window.ownerAssistant.open(target.dataset.consultBattery, token);
+    }
     else if (target.dataset.ticketId) {
       const ticket = summary.tickets.find(row => row.id === target.dataset.ticketId);
       if (ticket) {
