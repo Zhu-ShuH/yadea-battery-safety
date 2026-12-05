@@ -9,6 +9,11 @@ def _round_mean(values):
     return round(mean(values), 1) if values else None
 
 
+def severe_event_times(scenario, seed):
+    """Independent first severe-event anchors, for retrospective labels only."""
+    return {battery: label["severe_seq"] for battery, label in engine.truth(scenario, seed).items()}
+
+
 def run_metrics(scenario, seed, rule_version):
     labels = engine.truth(scenario, seed)
     alerts = {}

@@ -4,7 +4,7 @@
   const trigger = document.querySelector("#model-setup");
   if (!trigger) return;
 
-  const resource = "/api/battery/model";
+  const resource = "/model";
   const dialog = document.createElement("dialog");
   dialog.className = "model-dialog";
   dialog.id = "model-section";
@@ -135,44 +135,32 @@
     removeToken.checked = false;
   }
 
-  async function request(path, method, body) {
-    const options = { method, cache: "no-store", credentials: "same-origin" };
-    if (body !== undefined) {
-      options.headers = { "Content-Type": "application/json" };
-      options.body = JSON.stringify(body);
-    }
-    const response = await fetch(path, options);
-    const payload = await response.json().catch(() => null);
-    if (!response.ok || !payload) {
-      const detail = typeof payload?.detail === "string" ? payload.detail : "";
-      throw new Error(detail || "服务暂时无法访问，请稍后重试。");
-    }
-    return payload;
-  }
-
   async function run(operation, action) {
     if (busy) return;
+    const session = app.staffGeneration;
     busy = operation;
     message("");
     refreshControls();
     try {
       await action();
     } catch (error) {
-      message(error.message || "操作失败，请重试。", "error");
+      if (session === app.staffGeneration) message(error.message || "操作失败，请重试。", "error");
     } finally {
-      busy = "";
-      refreshControls();
+      if (session === app.staffGeneration) {
+        busy = "";
+        refreshControls();
+      }
     }
   }
 
   trigger.addEventListener("click", () => {
-    if (dialog.open) return;
+    if (!app.session?.can_configure_model || dialog.open) return;
     dialog.showModal();
     dialog.querySelector("h2").focus();
     run("load", async () => {
       saved = null;
       refreshControls();
-      applySettings(await request(resource, "GET"));
+      applySettings(await request(resource));
     });
   });
 
@@ -181,6 +169,14 @@
     token.value = "";
     removeToken.checked = false;
     trigger.focus();
+  });
+  window.addEventListener("battery:staff-locked", () => {
+    if (dialog.open) dialog.close();
+    saved = null;
+    busy = "";
+    form.reset();
+    message("");
+    refreshControls();
   });
   form.addEventListener("input", () => {
     endpoint.removeAttribute("aria-invalid");
@@ -228,7 +224,7 @@
     else if (token.value) update.token = token.value;
     token.value = "";
     run("save", async () => {
-      const pending = request(resource, "PUT", update);
+      const pending = request(resource, { method: "PUT", body: update });
       delete update.token;
       applySettings(await pending);
       message("已保存配置，可以测试连接。", "success");
@@ -238,13 +234,13 @@
 
   clearButton.addEventListener("click", () => run("clear", async () => {
     token.value = "";
-    applySettings(await request(resource, "DELETE"));
+    applySettings(await request(resource, { method: "DELETE" }));
     message("已清除云模型配置，已切回本地知识库解释。", "success");
     window.dispatchEvent(new Event("battery:model-changed"));
   }));
 
   testButton.addEventListener("click", () => run("test", async () => {
-    const result = await request(resource + "/test", "POST", {});
+    const result = await request(resource + "/test", { method: "POST", body: {} });
     const feedback = result.message || (result.ok ? "雅迪云模型连接成功。" : "连接测试失败，请核对配置。");
     message(feedback, result.ok ? "success" : "error");
   }));

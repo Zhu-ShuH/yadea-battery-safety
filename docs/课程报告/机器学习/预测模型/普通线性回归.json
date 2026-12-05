@@ -1,0 +1,70 @@
+{
+  "model_id": "p1-ols-v1",
+  "estimator": "sklearn.linear_model.LinearRegression",
+  "horizon_seconds": 120,
+  "scope": "before_first_observed_red_in_battery_replay",
+  "output": "unbounded_linear_score",
+  "features": [
+    "temp_c_l2",
+    "slope_cmin_l2",
+    "spread_mv_l2",
+    "temp_c_l1",
+    "slope_cmin_l1",
+    "spread_mv_l1",
+    "temp_c_l0",
+    "slope_cmin_l0",
+    "spread_mv_l0",
+    "d_temp_c",
+    "d_slope_cmin",
+    "d_spread_mv",
+    "soc_pct",
+    "current_a"
+  ],
+  "intercept": -0.44962909483593644,
+  "coef": [
+    -0.0073686647783309306,
+    0.02172637942327153,
+    0.014558218894052276,
+    0.01693558324138958,
+    -0.011691083665542588,
+    -0.0032435976997937104,
+    -0.010051892433548325,
+    0.024854936887721852,
+    0.030228267617458005,
+    -0.0026832276552172744,
+    0.003128557464450267,
+    0.015670048723405525,
+    -2.8820969638090888e-05,
+    0.0013695398656550178
+  ],
+  "rank_centered": 11,
+  "sklearn_version": "1.9.0",
+  "split_roots": {
+    "train": [
+      20261204,
+      983602854,
+      263780424,
+      872599315,
+      455192962,
+      765474047,
+      926156425
+    ],
+    "calibration": [
+      615108963,
+      625730621
+    ],
+    "test": [
+      526660992,
+      797503066,
+      947836339
+    ]
+  },
+  "fit_windows": 1569,
+  "threshold_windows": 450,
+  "input_sha256": {
+    "充电窗口特征表.csv": "ddc5ed481100ad0cd7a5a2e5c7b48acca884c57b110d1da779ce5c77eace722d",
+    "未来120秒事件标签表.csv": "75716646bdcaf3b171312d4ed21caf7fe31c1c837412f72e978b6fd233c67cd1"
+  },
+  "threshold_selection": "max calibration F1, then recall, then largest threshold; score >= threshold",
+  "threshold": 0.9426065800930337
+}

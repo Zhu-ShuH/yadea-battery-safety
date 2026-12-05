@@ -31,6 +31,21 @@ def finish(client, replay):
     return replay
 
 
+def test_workspace_controls_reject_a_replay_replaced_by_another_window(tmp_path):
+    with TestClient(create_app(tmp_path / "replay.db", auto_tick=False)) as client:
+        original = get(client, "/state")["replay"]
+        current = post(client, "/replays", {"scenario": "normal", "expected_current_id": original["id"]}, 201)
+
+        # The first window is still displaying the old replay when the action reaches the server.
+        post(client, f"/replays/{original['id']}/control", {"action": "step", "current_only": True}, 409)
+        post(client, "/replays", {"scenario": "spike", "expected_current_id": original["id"]}, 409)
+        assert get(client, "/state")["replay"] == current
+        assert get(client, f"/state?replay_id={original['id']}")["replay"] == original
+
+        advanced = post(client, f"/replays/{current['id']}/control", {"action": "step", "current_only": True})
+        assert advanced["id"] == current["id"] and advanced["completed_windows"] == 1
+
+
 def test_five_role_closed_loop_and_dedup(tmp_path, monkeypatch):
     monkeypatch.delenv("BATTERY_MODEL_URL", raising=False)
     with TestClient(create_app(tmp_path / "demo.db", auto_tick=False)) as client:
