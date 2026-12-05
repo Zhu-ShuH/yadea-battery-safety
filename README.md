@@ -125,7 +125,7 @@ APK 支持 Android 7.0 及以上。完成转发后，在 App 登录页填写 `ht
 
 ## 配置雅迪云模型
 
-右上角「模型接入」默认未配置。拿到许可的服务地址和协议后，输入完整 HTTPS 接口地址，选择协议，按需填写模型代码和 Bearer 令牌。保存后点「测试连接」，系统只发送一条匿名模拟事件。设置保留在本地，令牌仅保存在当前进程内，重开服务后需重新输入。可在同一弹窗清除设置。
+在本机综合演示页面 `/`，右上角「模型接入」默认未配置。拿到许可的服务地址和协议后，输入完整 HTTPS 接口地址，选择协议，按需填写模型代码和 Bearer 令牌。保存后点「测试连接」，系统只发送一条匿名模拟事件。设置保留在本地，令牌仅保存在当前进程内，重开服务后需重新输入。可在同一弹窗清除设置。
 
 - **兼容 Chat Completions**。使用供应商给出的完整接口地址与模型代码。请求包含 model 和 messages。读取 choices[0].message.content 中的 JSON。
 - **自定义 JSON Webhook**。请求包含 schema_version（battery.insight.v1）、task、evidence、candidates 及 return_fields。evidence 仅包含主题和汇总数值。candidates 列出各假设、核查项与引用允许使用的 ID 和文本。
@@ -141,3 +141,15 @@ APK 支持 Android 7.0 及以上。完成转发后，在 App 登录页填写 `ht
 ~~~
 
 测试覆盖规则的连续窗口、样本覆盖、可复现性、故障分片回滚、重启续跑、工单幂等、批次口径、改进回放、两个模型协议和断网回退。测试使用独立临时数据库。演示规则版本及校准边距在 battery_demo/rule_profiles.json。
+
+## 数据与仿真
+
+固定种子样例数据在 data/samples，供界面联调和验收使用。帧与窗口特征由引擎生成，注入真值单独放在 truth_labels 文件里，只供离线评估读取。
+
+~~~powershell
+.\.venv\Scripts\python.exe -B -m battery_demo.sample_export            # 重新导出样例
+.\.venv\Scripts\python.exe -B -m battery_demo.sample_export --check    # 校验样例与当前引擎一致
+.\.venv\Scripts\python.exe -B -m battery_demo.ingest data\samples\frames_anomaly_a01_seed20261204.csv --verified --spot-check
+~~~
+
+第三条命令对导入文件做列映射预览并输出质量报告，目前支持 CSV。交付清单、回放步骤与预期结果、样例数据字典、导入说明和参考仓库登记见 [docs/data-simulation](docs/data-simulation/README.md)。

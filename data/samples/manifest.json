@@ -1,0 +1,154 @@
+{
+  "schema_version": "battery.samples.v1",
+  "generated_at": "2026-12-05T07:11:52+00:00",
+  "source": "simulation",
+  "source_label": "模拟数据。真实阈值、BMS 数据与售后系统需另行标定与授权。",
+  "generator": {
+    "repository": "https://github.com/Zhu-ShuH/yadea-battery-safety",
+    "commit": "d567f5af907fc5eaff5e1a61dca995dc92a17358",
+    "commit_dirty": false,
+    "module": "battery_demo.engine",
+    "exporter": "battery_demo.sample_export",
+    "engine_sha256": "b0b16149df7dbee9f03a6edf3b911bd4a44263b6458c0e65e9537eadd9a68203",
+    "rule_profiles_sha256": "d983eca90f49dc3c1ed1f4e7f30b22b19d3b211438c78a1f5d9ba02e99502576",
+    "python": "3.12.16"
+  },
+  "seed": 20261204,
+  "rule_version": "battery-rules-v1",
+  "calibration_seed": 684125,
+  "limits": {
+    "slope_limit_c_per_min": 1.23,
+    "spread_limit_mv": 20.0,
+    "baseline_quantile": 0.95
+  },
+  "model": {
+    "id": "DEMO-48V",
+    "firmware": "demo-1.0"
+  },
+  "sampling": {
+    "sample_rate_hz": 1,
+    "window_seconds": 30,
+    "total_windows": 12,
+    "min_valid_samples": 24,
+    "yellow_consecutive_windows": 2,
+    "red_consecutive_windows": 3,
+    "temperature_probes": 3,
+    "cell_count": 13
+  },
+  "a01_timeline": [
+    {
+      "sim_seconds": 150,
+      "record": "window_5_end_yellow",
+      "slope_c_per_min": 2.038,
+      "spread_mv": 33.75
+    },
+    {
+      "sim_seconds": 180,
+      "record": "window_6_end_red",
+      "slope_c_per_min": 3.318,
+      "spread_mv": 47.45
+    }
+  ],
+  "expected": {
+    "anomaly": {
+      "first_yellow_window_no": 5,
+      "first_red_window_no": 6,
+      "yellow_evidence": {
+        "window_no": 5,
+        "start_seq": 120,
+        "end_seq": 150,
+        "slope_c_per_min": 2.038,
+        "spread_mv": 33.75,
+        "slope_limit_c_per_min": 1.23,
+        "spread_limit_mv": 20.0
+      },
+      "red_evidence": {
+        "window_no": 6,
+        "start_seq": 150,
+        "end_seq": 180,
+        "slope_c_per_min": 3.318,
+        "spread_mv": 47.45,
+        "slope_limit_c_per_min": 1.23,
+        "spread_limit_mv": 20.0
+      }
+    },
+    "normal": {
+      "alerts": 0
+    },
+    "spike": {
+      "alerts": 0
+    },
+    "gap": {
+      "first_red_window_no": 6,
+      "insufficient_window_nos": [
+        8
+      ],
+      "risk_by_window": [
+        "normal",
+        "normal",
+        "normal",
+        "normal",
+        "yellow",
+        "red",
+        "red",
+        "red",
+        "red",
+        "red",
+        "red",
+        "red"
+      ]
+    }
+  },
+  "files": [
+    {
+      "path": "data/samples/frames_anomaly_a01_seed20261204.csv",
+      "rows": 360,
+      "sha256": "943db158e782a468e5a8d29e59963de97d115bdb6df26603b480c0aa2e34e218"
+    },
+    {
+      "path": "data/samples/frames_normal_a01_seed20261204.csv",
+      "rows": 360,
+      "sha256": "f9f543d0c609dbb76288256d021860fdd9df94cba38ef9c5eb5255a4f597db65"
+    },
+    {
+      "path": "data/samples/frames_gap_a01_seed20261204.csv",
+      "rows": 330,
+      "sha256": "1e032173daa1c32752d9ceac8354f43779362ecf2a8c107e0ef7056e19aa1a43"
+    },
+    {
+      "path": "data/samples/frames_spike_a01_seed20261204.csv",
+      "rows": 360,
+      "sha256": "096fbf3d63afda4bb82e567bd1f4c7a98d24ece9427541a368843abc22987042"
+    },
+    {
+      "path": "data/samples/windows_anomaly_a01_seed20261204.csv",
+      "rows": 12,
+      "sha256": "dfbafb4f96a09fa8568613baffeeb607ad33b65e5d7f357f9cc078cf0ef6cf98"
+    },
+    {
+      "path": "data/samples/windows_normal_a01_seed20261204.csv",
+      "rows": 12,
+      "sha256": "e51db977511804658987b5b81d8fce988d43099fcccd004bc2dc0f5e2c469e46"
+    },
+    {
+      "path": "data/samples/windows_gap_a01_seed20261204.csv",
+      "rows": 12,
+      "sha256": "d2a9568d9184180897f3823b3151ac8ecb131c44de22eb554ed6315ebb1861fa"
+    },
+    {
+      "path": "data/samples/windows_spike_a01_seed20261204.csv",
+      "rows": 12,
+      "sha256": "45f5f1a8bf9946212b769a30dfdaba589f3a47ec8b119faf2fd2d63f32f8dfab"
+    },
+    {
+      "path": "data/samples/fleet_summary_seed20261204.csv",
+      "rows": 40,
+      "sha256": "63498380716c68d8c6ba503e37ffff3f7724e32cd9e1e09f8bb575a6d6aea276"
+    },
+    {
+      "path": "data/samples/truth_labels_seed20261204.json",
+      "rows": null,
+      "sha256": "8d6efdb2554d2948280f46113e91b0f075b54fc5a0adddfb2075b0a491d79f04"
+    }
+  ]
+}

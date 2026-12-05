@@ -301,6 +301,8 @@ def _measure(samples: list[dict]) -> tuple[float, float, float, float]:
 
 def _percentile(values: list[float], fraction: float) -> float:
     ordered = sorted(values)
+    if not ordered:
+        raise ValueError("Cannot compute a percentile from an empty sequence")
     position = fraction * (len(ordered) - 1)
     lower = math.floor(position)
     upper = math.ceil(position)
