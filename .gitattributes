@@ -1,4 +1,5 @@
 data/samples/** -text
 data/source_url_registry.json -text
+data/extended/** -text
 battery_demo/engine.py text eol=lf
 battery_demo/rule_profiles.json text eol=lf

@@ -5,7 +5,7 @@
   "source_label": "模拟数据。真实阈值、BMS 数据与售后系统需另行标定与授权。",
   "generator": {
     "repository": "https://github.com/Zhu-ShuH/yadea-battery-safety",
-    "commit": "d567f5af907fc5eaff5e1a61dca995dc92a17358",
+    "commit": "d333241759320a6ac1e91d1e541e6a84f532f467",
     "commit_dirty": false,
     "module": "battery_demo.engine",
     "exporter": "battery_demo.sample_export",
