@@ -113,3 +113,24 @@ def test_staff_closes_ticket_and_owner_sees_progress(tmp_path, monkeypatch):
         # 车主刷新看到工单已结案
         battery = client.get(APP + "/battery/A01", headers=auth(owner)).json()
         assert battery["ticket_status"] == "closed"
+
+
+def test_retry_after_interruption_does_not_duplicate_ticket(tmp_path, monkeypatch):
+    """验收点：断网重试不重复建单——同一事件重复申请核查返回同一工单号。"""
+    monkeypatch.delenv("BATTERY_MODEL_URL", raising=False)
+    with TestClient(create_app(tmp_path / "retry.db", auto_tick=False)) as client:
+        replay = client.get("/api/battery/state").json()["replay"]
+        for _ in range(replay["completed_windows"], replay["total_windows"]):
+            client.post(f"/api/battery/replays/{replay['id']}/control", json={"action": "step"})
+        event_id = client.get("/api/battery/state?battery_id=A01").json()["selected"]["current_event_id"]
+
+        owner = login(client, "owner01", "yadea-owner-01")
+        client.post(APP + "/bind", json={"battery_id": "A01"}, headers=auth(owner))
+
+        # 模拟网络中断后客户端多次重试同一申请，必须始终返回同一工单号
+        first = client.post(APP + f"/request-review/{event_id}", headers=auth(owner)).json()["id"]
+        for _ in range(3):
+            assert client.post(APP + f"/request-review/{event_id}", headers=auth(owner)).json()["id"] == first
+        # 全库该事件仅一张工单
+        tickets = client.get(CONSOLE + "/tickets", headers=auth(login(client, "staff01", "yadea-staff-01"))).json()["tickets"]
+        assert sum(1 for t in tickets if t["event_id"] == event_id) == 1
