@@ -233,7 +233,7 @@ function renderReplay() {
   const speed = byId("speed");
   const reset = byId("reset");
   const replay = app.data?.replay;
-  const canControl = app.session?.can_control_replay === true;
+  const canControl = app.session?.can_control_replay === true && !app.route.replay;
   document.querySelector(".replay").hidden = !replay || Boolean(app.session?.site);
   document.querySelector(".replay-field").hidden = !canControl;
   document.querySelector(".replay-controls").hidden = !canControl;
@@ -344,7 +344,7 @@ function userPanel(pack) {
     `<button class="button button-primary" data-command="request-ticket" data-event="${escapeText(current)}" type="button">发起售后核查</button>` : "";
   const ticketButton = hasValue(ticket) ?
     `<a class="button button-primary" href="${routeHref("service", { ticket })}">查看核查进度</a>` : requestButton;
-  const detailButton = hasValue(current) ? `<a class="button button-secondary" href="${routeHref("analysis", { battery: pack.battery_id, event: current })}">查看预警依据</a>` : "";
+  const detailButton = hasValue(current) ? `<a class="button button-secondary" href="${routeHref("analysis", { replay: app.data.replay.id, battery: pack.battery_id, event: current })}">查看预警依据</a>` : "";
   const measured = latest ? label(latest.mode, "工况未知") : "—";
   const alertRows = getList(pack?.alerts).slice(0, 8);
   const statusText = pack?.data_status === "waiting" ? "等待采样" : undefined;
@@ -552,6 +552,7 @@ function ticketRoute(ticket) {
 function ticketForm(ticket, sites) {
   const data = `data-form="ticket" data-ticket="${escapeText(ticket.id)}"`;
   if (ticket.status === "pending" && !app.session?.site) {
+    if (!sites.length) return '<p class="empty-inline">暂无配置办理账号的服务站，暂时无法指派。</p>';
     return `<form class="form-stack subblock" ${data} data-action="assign">
       <label class="form-field"><span>核查站点</span><select name="site" required><option value="">选择站点</option>
         ${sites.map((site) => `<option value="${escapeText(site.id)}">${shown(site.label)}</option>`).join("")}</select></label>
@@ -679,7 +680,6 @@ function qualityPanel(quality) {
   const scope = [quality.model, quality.firmware, labels[quality.mode] || quality.mode].filter(hasValue).join(" · ");
   const affectedBatches = batches.filter((row) => getList(row.affected_packs).length);
   const signal = signals.find(row => equalId(row.id, app.route.signal));
-  const available = signals.filter(row => !row.improvement_id);
   return `${countStrip([["已登记批次", batches.length], ["纳入统计电池", observations], ["同类高风险电池", affected], ["批次线索", signals.length]])}
   <section class="panel">
     ${panelTitle("批次对照", scope ? `${scope}${range.length === 2 && range[1] > range[0] ? ` · 观测至第 ${range[1]} 个窗口` : ""}` : "")}
@@ -694,16 +694,16 @@ function qualityPanel(quality) {
   </section>
   <section class="panel">
     ${panelTitle("批次质量线索", "按有效充电窗口纳入电池。两批次各至少 10 包，异常批次至少 3 包出现同类高风险，异常率差值至少 10 个百分点。")}
-    ${signals.length ? table(["异常批次", "对照批次", "异常率差值", "关联", "反馈"], signals.map((row) => ({ cells: [
+    ${signals.length ? table(["异常批次", "对照批次", "异常率差值", "关联", "已登记改进单", "反馈"], signals.map((row) => ({ cells: [
       idBadge(row.batch), shown(row.baseline_batch),
       isNumber(row.difference) ? `${(row.difference * 100).toFixed(1)} 个百分点` : "—",
       `${getList(row.event_ids).length} 条告警 · ${getList(row.ticket_ids).length} 张工单`,
-      mayView("engineering") ? `<a class="button button-secondary" href="${routeHref("engineering", { signal: row.id })}">登记研发反馈</a>` :
-        row.improvement_id ? `已登记 · ${shown(row.improvement_id)}` :
-          `<a class="button button-secondary" href="${routeHref("quality", { signal: row.id })}">登记研发反馈</a>`,
+      getList(row.improvement_ids).map(id => mayView("engineering") ?
+        `<a class="text-link" href="${routeHref("engineering", { improvement: id })}">${shown(id)}</a>` : shown(id)).join("、") || "—",
+      `<a class="button button-secondary" href="${routeHref("quality", { signal: row.id })}">登记研发反馈</a>`,
     ] })), "批次质量线索") : '<p class="empty-inline">当前窗口范围暂无符合聚集条件的同类高风险。</p>'}
-  </section>${app.session.role === "quality" && signal && !signal.improvement_id ?
-    `<section class="panel">${panelTitle("登记研发反馈", `批次 ${signal.batch} · ${signal.id}`)}${engineeringForm(null, signal, available)}</section>` : ""}`;
+  </section>${signal ?
+    `<section class="panel">${panelTitle("登记研发反馈", `批次 ${signal.batch} · ${signal.id}`)}${engineeringForm(null, signal, signals)}</section>` : ""}`;
 }
 
 function engineeringForm(record, signal, available) {
@@ -716,7 +716,7 @@ function engineeringForm(record, signal, available) {
     <label class="form-field"><span>待核查假设</span><textarea name="hypothesis" required maxlength="1500" placeholder="填写基于现有证据的可验证假设">${escapeText(record?.hypothesis)}</textarea></label>
     <label class="form-field"><span>负责人</span><input name="owner" required maxlength="100" autocomplete="off" value="${escapeText(record?.owner)}"></label>
     <label class="form-field"><span>改进措施</span><textarea name="action" required maxlength="1500" placeholder="填写计划调整项及验证方法">${escapeText(record?.action)}</textarea></label>
-    <label class="form-field"><span>复验结论</span><textarea name="result" maxlength="2000" placeholder="有复验结论时填写">${escapeText(record?.result)}</textarea></label>
+    ${record || mayView("engineering") ? `<label class="form-field"><span>复验结论</span><textarea name="result" maxlength="2000" placeholder="有复验结论时填写">${escapeText(record?.result)}</textarea></label>` : ""}
     <div class="form-actions"><button class="button button-primary" type="submit">${record ? "更新改进记录" : "建立改进记录"}</button>
       ${record ? `<button class="button button-secondary" type="button" data-command="compare" data-id="${escapeText(record.id)}">运行仿真复验</button>` : ""}</div>
     <p class="form-message" role="status" hidden></p>
@@ -806,16 +806,42 @@ function renderContent(force = false) {
 
 function refreshTimer() {
   clearTimeout(app.poll);
-  if (app.staffLocked) return;
-  if (app.data?.replay?.status === "running" && !app.replayBusy) {
-    app.poll = setTimeout(() => { void refresh(); }, 850);
-  } else if (app.route.view === "service" && app.data) {
-    app.poll = setTimeout(async () => {
-      await refreshDetails();
-      if (app.route.view === "service") refreshTimer();
-    }, 3000);
-  } else if (app.session && app.session.role !== "demo" && app.data) {
-    app.poll = setTimeout(() => { void refresh(); }, 3000);
+  if (app.staffLocked || app.replayBusy || !app.data) return;
+  const delay = app.data.replay?.status === "running" ? 850 : 3000;
+  app.poll = setTimeout(() => { void refresh(); }, delay);
+}
+
+async function readWorkspaceState(generation) {
+  const { view, replay, event } = app.route;
+  let replayId = view === "analysis" ? replay : null;
+  let battery = ["user", "analysis"].includes(view) ? app.route.battery ?? app.batteryId : null;
+  // Older links sometimes contain only an event ID. Resolve the original
+  // replay before choosing a battery or loading its prediction.
+  if (view === "analysis" && event && (!replayId || !app.route.battery)) {
+    const record = await request(`/events/${apiPath(event)}`);
+    if (generation !== app.refreshGeneration) return;
+    replayId = record.replay_id;
+    battery = record.battery_id;
+    history.replaceState(null, "", routeHref(view, { replay: replayId, battery, event }));
+    app.route = parseRoute();
+  }
+  const params = new URLSearchParams();
+  if (replayId) params.set("replay_id", replayId);
+  if (battery) params.set("battery_id", battery);
+  try {
+    return await request(params.size ? `/state?${params}` : "/state");
+  } catch (error) {
+    if (!battery || error.status !== 404 || generation !== app.refreshGeneration) throw error;
+    // Retain an explicit historical replay. The server selects its first
+    // available battery if the bookmarked battery does not belong to it.
+    params.delete("battery_id");
+    const state = await request(params.size ? `/state?${params}` : "/state");
+    if (generation !== app.refreshGeneration) return;
+    const selected = state.selected.battery_id;
+    history.replaceState(null, "", routeHref(view, { replay: replayId, battery: selected }));
+    app.route = parseRoute();
+    showToast(`当前回放没有电池 ${battery}，已切换至 ${selected}。`);
+    return state;
   }
 }
 
@@ -834,12 +860,6 @@ async function refresh({ force = false, details = true, authenticating = false }
       applyRoute();
       app.batteryId = app.route.battery;
     }
-    const params = new URLSearchParams();
-    const battery = ["user", "analysis"].includes(app.route.view) ? app.batteryId ?? app.route.battery : null;
-    if (hasValue(battery)) params.set("battery_id", battery);
-    if (app.route.replay && app.route.view === "analysis") params.set("replay_id", app.route.replay);
-    const state = await request(params.size ? `/state?${params}` : "/state");
-    if (generation !== app.refreshGeneration) return;
     if (authenticating) {
       app.staffLocked = false;
       document.body.removeAttribute("data-staff-locked");
@@ -847,24 +867,40 @@ async function refresh({ force = false, details = true, authenticating = false }
       byId("staff-logout").hidden = false;
       byId("workspace").focus();
     }
+    const state = await readWorkspaceState(generation);
+    if (generation !== app.refreshGeneration) return;
     if (!app.data) app.initialReplay = idText(state.replay?.id);
     if (app.data && !equalId(app.data.replay?.id, state.replay?.id)) {
       app.explanationCache.clear();
       app.extras = {};
+      app.detailGeneration++;
+      app.loadingExplanation = null;
     }
     app.data = state;
     app.dataError = false;
-    app.batteryId = state.selected?.battery_id ?? battery;
+    app.batteryId = state.selected?.battery_id ?? null;
     connectionError();
     predictionPanel.sync(app.route.view, state);
     renderChrome();
     renderContent(force);
-    if (details) void refreshDetails(force);
+    if (details) {
+      // Analysis may wait on a model explanation. Other views finish reading
+      // their queue before arming the next poll, even on slow connections.
+      if (app.route.view === "analysis") void refreshDetails(force);
+      else await refreshDetails(force);
+    }
   } catch (error) {
     if (generation !== app.refreshGeneration) return;
-    if (authenticating) {
+    if (authenticating && !app.session) {
       lockStaff(error.message || "暂时无法连接服务，请检查网络后重试。");
       return;
+    }
+    if (error.status === 404) {
+      app.data = null;
+      app.extras = {};
+      app.detailGeneration++;
+      app.loadingExplanation = null;
+      app.rendered = "";
     }
     app.dataError = true;
     predictionPanel.sync(app.route.view, null, true);
@@ -973,12 +1009,12 @@ async function replayMutation(operation) {
 
 function replayControl(action, speed) {
   const id = app.data?.replay?.id;
-  return request(`/replays/${apiPath(id)}/control`, { method: "POST", body: { action, ...(speed ? { speed } : {}) } });
+  return request(`/replays/${apiPath(id)}/control`, { method: "POST", body: { action, current_only: true, ...(speed ? { speed } : {}) } });
 }
 
 function newReplay(scenario, start = false) {
   return replayMutation(async () => {
-    const response = await request("/replays", { method: "POST", body: { scenario } });
+    const response = await request("/replays", { method: "POST", body: { scenario, expected_current_id: app.data.replay.id } });
     app.playedReplay = start;
     app.detailGeneration++;
     app.extras = {};
@@ -988,7 +1024,7 @@ function newReplay(scenario, start = false) {
     app.route = parseRoute();
     const replay = response.replay ?? response;
     if (start && hasValue(replay.id)) {
-      await request(`/replays/${apiPath(replay.id)}/control`, { method: "POST", body: { action: "start" } });
+      await request(`/replays/${apiPath(replay.id)}/control`, { method: "POST", body: { action: "start", current_only: true } });
     }
   });
 }
@@ -1014,7 +1050,8 @@ function navigate() {
 }
 
 function setSearch(selection) {
-  const target = routeHref(app.route.view, { replay: app.route.replay, ...selection });
+  const replay = app.route.replay ?? (selection.event ? app.data?.replay?.id : null);
+  const target = routeHref(app.route.view, { replay, ...selection });
   if (location.hash === target) void refresh({ force: true });
   else location.hash = target;
 }
@@ -1099,8 +1136,8 @@ content.addEventListener("click", (event) => {
   if (button.dataset.command === "request-ticket") void requestTicket(button);
   if (button.dataset.command === "compare") void compare(button);
   if (button.dataset.command === "retry-view") void refreshDetails(true);
-  if (button.dataset.command === "refresh-tickets") void refreshDetails();
-  if (button.dataset.command === "reload-ticket") void refreshDetails(true);
+  if (button.dataset.command === "refresh-tickets") void refresh();
+  if (button.dataset.command === "reload-ticket") void refresh({ force: true });
   if (button.dataset.command === "ticket-evidence") void openServiceEvidence(button.dataset.event);
 });
 

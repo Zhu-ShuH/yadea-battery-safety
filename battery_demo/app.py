@@ -34,11 +34,13 @@ class Input(BaseModel):
 class ReplayRequest(Input):
     scenario: str
     seed: Annotated[int, Field(strict=True, ge=0, le=2**32 - 1)] = engine.DEFAULT_SEED
+    expected_current_id: ShortText | None = None
 
 
 class ReplayControl(Input):
     action: Literal["start", "pause", "resume", "speed", "step"]
     speed: Speed | None = None
+    current_only: bool = False
 
 
 class ModelSettings(Input):
@@ -235,13 +237,13 @@ def create_app(database=None, *, transport=None, auto_tick=True):
 
     @staff.post("/replays", status_code=201, dependencies=[Depends(control_access)])
     def create_replay(request: Request, body: ReplayRequest):
-        return get_store(request).create_replay(body.scenario, body.seed)
+        return get_store(request).create_replay(body.scenario, body.seed, expected_current_id=body.expected_current_id)
 
     @staff.post("/replays/{replay_id}/control", dependencies=[Depends(control_access)])
     def control(request: Request, replay_id: str, body: ReplayControl):
         if body.action == "speed" and body.speed is None:
             raise StoreError(422, "请提供回放倍速")
-        return get_store(request).control(replay_id, body.action, body.speed)
+        return get_store(request).control(replay_id, body.action, body.speed, current_only=body.current_only)
 
     @staff.get("/events/{event_id}", dependencies=allow("analysis", "service"))
     def event(request: Request, event_id: str, employee: StaffIdentity):
@@ -261,13 +263,15 @@ def create_app(database=None, *, transport=None, auto_tick=True):
     def tickets(request: Request, employee: StaffIdentity, replay_id: str | None = None, scope: Literal["replay", "all"] = "replay"):
         if replay_id is not None and scope == "all":
             raise StoreError(422, "请按单次回放或全部回放查询工单")
-        return get_store(request).tickets(replay_id, all_replays=scope == "all", site=employee.site)
+        return get_store(request).tickets(replay_id, all_replays=scope == "all", site=employee.site,
+                                          service_sites=ticket_access.service_sites)
 
     @staff.post("/tickets/{ticket_id}/action", dependencies=allow("service"))
     def ticket_action(request: Request, ticket_id: str, body: TicketAction, employee: StaffIdentity):
         if body.request_id == "created" or body.request_id.startswith("upgrade-"):
             raise StoreError(422, "请求 ID 使用了保留前缀")
-        return get_store(request).ticket_action(ticket_id, body.model_dump(exclude_none=True), site=employee.site)
+        return get_store(request).ticket_action(ticket_id, body.model_dump(exclude_none=True), site=employee.site,
+                                                service_sites=ticket_access.service_sites)
 
     @staff.get("/quality", dependencies=allow("quality", "engineering"))
     def quality(request: Request, employee: StaffIdentity, replay_id: str | None = None):
@@ -278,7 +282,9 @@ def create_app(database=None, *, transport=None, auto_tick=True):
         return get_store(request).improvements(replay_id)
 
     @staff.post("/improvements", status_code=201, dependencies=allow("quality"))
-    def create_improvement(request: Request, body: ImprovementCreate):
+    def create_improvement(request: Request, body: ImprovementCreate, employee: StaffIdentity):
+        if employee.role == "quality" and "result" in body.model_fields_set:
+            raise HTTPException(403, "复验结论由研发岗在接单后填写。", headers=PRIVATE)
         return get_store(request).create_improvement(body.model_dump())
 
     @staff.patch("/improvements/{improvement_id}", dependencies=allow("engineering"))

@@ -82,9 +82,11 @@ def render_report(metrics, model, manifest, prediction_rows) -> str:
     group_rows = []
     for split, name in SPLIT_NAMES.items():
         seeds = [row for row in manifest if row["split"] == split]
+        evaluable = splits[split]["window"]
         group_rows.append([name, "、".join(str(row["root_seed"]) for row in seeds), *(
             sum(row[column] for row in seeds)
-            for column in ("total", "positive", "negative", "prior_event", "incomplete_followup"))])
+            for column in ("total", "positive", "negative", "prior_event", "incomplete_followup")),
+            f"{evaluable['positives']}/{evaluable['negatives']}"])
 
     train_rate = splits["train"]["window"]["no_skill_positive_rate"]
     test_rate = window["no_skill_positive_rate"]
@@ -116,17 +118,30 @@ def render_report(metrics, model, manifest, prediction_rows) -> str:
         seed_rows.append([seed, f"{w['positives']}/{w['negatives']}", _number(w["f1"]), _number(rw["f1"]),
                           f"{e['hit_events']}/{e['eligible_events']}", f"{re['hit_events']}/{re['eligible_events']}"])
 
+    scope = metrics["test_scope"]
+    withheld = scope["withheld_by_label"]
     sections = [
-        "# P1 离线基线：未来 120 秒严重事件预测",
+        "# P1 离线基线：未来 120 秒首次严重事件预测",
         f"独立保留的测试回放共有 {window['n']} 个可评窗口，覆盖 {event['eligible_events']} 个可评严重事件。"
         f"模型命中 {event['hit_events']} 个，规则 v1 命中 {rule_event['hit_events']} 个。{delta_text}",
         "## 样本怎样分组",
-        "每个时点 t 只使用同一电池最近三个已完成的 30 秒窗口。先排除锚点已发生的时点，"
-        "再排除未来随访不足 120 秒的时点。对剩余窗口，若仿真给出的独立严重事件时刻（锚点）落在 "
-        "(t, t+120]，该窗为正例，其余为负例。",
-        _table(["分组", "根种子", "全部窗口", "正例", "负例", "事件已发生", "随访不足"], group_rows),
+        "每个时点 t 只使用同一回放、同一电池最近三个已完成的 30 秒充电窗口。下表列出原始标签分布，末列给出筛选后用于训练、校准或测试的正负样本数。"
+        "严重事件时刻在 t 及以前的窗口标为事件已发生；其余窗口随访不足 120 秒时标为随访不足。"
+        "剩余窗口中，独立模拟严重事件时刻落在 (t, t+120] 时为正例。",
+        _table(["分组", "根种子", "全部窗口", "正例", "负例", "事件已发生", "随访不足", "可评正例/负例"], group_rows),
         "一个根种子的整段回放只进一组。默认根种子 20261204 进入训练，其余根种子按 "
         "`sha256('p1-logit-v1:' + str(seed))` 的十六进制摘要升序排列，前六个进训练、随后两个进校准、末三个进测试。",
+        "## 首次严重事件的评分范围",
+        "模型 p1-logit-v2 保留原分组、14 项特征及逻辑回归算法，在新的适用范围内重新训练并校准。"
+        "同一回放中的同一电池，一旦在评分时点或此前触发过规则红警，就停止估计首次严重事件概率。"
+        "规则红警是在线可观察的保守代理，可能早于离线严重事件锚点。工单结案、断流或恢复都不会重新开启该回放的首次事件预测。",
+        "离线表按时间顺序，从三个完整充电窗口重建 v1 双指标连续越限的首个红警；线上使用当时已提交的红警通知。"
+        "训练、校准和有标签的测试指标仅使用首个红警前的可评窗口；随访不足的窗口仍可产生在线评分。"
+        "部署端不能观察离线锚点，若规则漏报，其适用范围与真实事件时刻仍可能不同。",
+        f"本批测试共 {scope['total_windows']} 个窗口，因已观测到红警停止评分 {scope['outside_model_scope']} 个。"
+        f"其中 {withheld['prior_event']} 个已发生窗口及 {withheld['positive']} 个锚点前正窗被排除；"
+        f"保留 {window['positives']} 个正窗、{window['negatives']} 个负窗计算指标。"
+        "停止评分的窗口在测试集预测 CSV 中保留时间、标签、首次红警观测时刻和规则信号，模型概率与判定留空。",
         "## 怎样评分和选择阈值",
         "模型使用 14 项特征：三个窗口各自的温度、温升斜率、电芯压差，这三项的末窗减首窗差值，"
         "以及末窗的荷电状态和电流。标识、时间、规则判定和未来标签均从模型输入中排除。"
@@ -152,7 +167,7 @@ def render_report(metrics, model, manifest, prediction_rows) -> str:
         f"规则有 {rule_event['false_alert_episodes']} 次，折合每千可评电池小时分别为 "
         f"{_number(event['false_alert_episodes_per_1000_evaluable_hours'], 2)} 次、"
         f"{_number(rule_event['false_alert_episodes_per_1000_evaluable_hours'], 2)} 次。",
-        _lead_pairing(prediction_rows),
+        _lead_pairing([r for r in prediction_rows if r["prediction_status"] == "available"]),
         _table(["测试根种子", "正窗/负窗", "模型 F1", "规则 F1", "模型命中/事件", "规则命中/事件"], seed_rows),
         "## 适用范围与复现",
         "这些种子沿用同一仿真器、同一批电池标识和故障注入机制，邻近窗口还共享原始遥测。"

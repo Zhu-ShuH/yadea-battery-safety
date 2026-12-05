@@ -57,7 +57,8 @@ function createAnalysisPrediction(anchor) {
       body().insertAdjacentHTML("beforeend", meta);
       return;
     }
-    if (!available && data.status !== "insufficient_data") throw new Error("无法识别评分状态。");
+    const afterRed = data.status === "outside_model_scope" && data.reason === "red_alert_observed";
+    if (!available && !afterRed && data.status !== "insufficient_data") throw new Error("无法识别评分状态。");
     const reasons = {
       missing_window: "输入范围内有缺失窗口。", invalid_window: "输入范围内有窗口的有效采样不足。",
       non_charging_window: "输入范围内含非充电窗口。", missing_measurement: "窗口缺少必需的遥测指标。",
@@ -65,11 +66,18 @@ function createAnalysisPrediction(anchor) {
     };
     const probability = data.score > 0 && data.score < 0.0001 ? "&lt; 0.01%" :
       data.score < 1 && data.score > 0.9999 ? "&gt; 99.99%" : percent(data.score, 2);
-    const summary = available
-      ? `<div class="prediction-reading"><div><span>预测概率</span><strong>${probability}</strong></div>
+    const scopeNote = isNumber(data.first_red_end_seq)
+      ? `<p class="prediction-note">本回放第 ${shown(data.first_red_end_seq)} 秒已触发规则红警。模型只估计首次严重事件，此后停止评分。</p>` : "";
+    let summary;
+    if (available) {
+      summary = `<div class="prediction-reading"><div><span>首次严重事件预测概率</span><strong>${probability}</strong></div>
           ${status(data.flagged ? "yellow" : "unknown", data.flagged ? "达到复核阈值" : "低于复核阈值")}</div>
-          <p class="prediction-note">校准阈值 ${percent(data.threshold, 4)}。概率达到该值时，供分析岗优先复核。</p>`
-      : `<p class="prediction-message" role="status"><strong>数据不足</strong> · ${reasons[data.reason] ?? "需要同一电池连续三个有效充电窗口才能评分。"}</p>`;
+          <p class="prediction-note">校准阈值 ${percent(data.threshold, 4)}。概率达到该值时，供分析岗优先复核。</p>`;
+    } else if (afterRed) {
+      summary = '<p class="prediction-message" role="status"><strong>已观测到规则红警</strong> · 请查看该次告警的研判依据。</p>';
+    } else {
+      summary = `<p class="prediction-message" role="status"><strong>数据不足</strong> · ${reasons[data.reason] ?? "需要同一电池连续三个有效充电窗口才能评分。"}</p>`;
+    }
     const evidence = windows.length ? table(["窗口索引", "回放区间（秒）", "工况", "有效采样数", "最高温度 °C", "温升 °C/min", "电芯压差 mV"],
       windows.map(row => ({ cells: [
         shown(row.window_index), `[${shown(row.start_seq)}, ${shown(row.end_seq)})`,
@@ -77,7 +85,7 @@ function createAnalysisPrediction(anchor) {
         row.present === false ? "缺窗" : `${shown(row.valid_count)} · ${row.valid ? "有效" : "不足"}`,
         fixed(row.temp_max, 2), fixed(row.slope, 3), fixed(row.spread, 1),
       ] })), "预测输入窗口及有效采样") : "";
-    body().innerHTML = summary + meta + evidence;
+    body().innerHTML = summary + scopeNote + meta + evidence;
   }
 
   async function load() {

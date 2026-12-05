@@ -2,22 +2,22 @@
   "splits": {
     "train": {
       "window": {
-        "n": 1650,
-        "positives": 165,
+        "n": 1569,
+        "positives": 84,
         "negatives": 1485,
-        "tp": 164,
+        "tp": 84,
         "fp": 0,
         "tn": 1485,
-        "fn": 1,
+        "fn": 0,
         "precision": 1.0,
-        "recall": 0.9939393939393939,
-        "f1": 0.9969604863221885,
-        "accuracy": 0.9993939393939394,
-        "no_skill_positive_rate": 0.1,
+        "recall": 1.0,
+        "f1": 1.0,
+        "accuracy": 1.0,
+        "no_skill_positive_rate": 0.05353728489483748,
         "roc_auc": 1.0,
         "average_precision": 1.0,
-        "brier": 1.2607186328912052e-06,
-        "raw_brier": 5.417082492023487e-06
+        "brier": 8.372235474509222e-07,
+        "raw_brier": 1.113101054831521e-06
       },
       "event": {
         "eligible_events": 42,
@@ -33,25 +33,25 @@
         "false_positive_windows": 0,
         "false_positive_sessions": 0,
         "evaluable_sessions": 280,
-        "evaluable_scoring_hours": 13.75,
+        "evaluable_scoring_hours": 13.075,
         "false_alert_episodes": 0,
         "false_alert_episodes_per_1000_evaluable_hours": 0.0
       },
       "rule_window": {
-        "n": 1650,
-        "positives": 165,
+        "n": 1569,
+        "positives": 84,
         "negatives": 1485,
-        "tp": 123,
+        "tp": 42,
         "fp": 0,
         "tn": 1485,
         "fn": 42,
         "precision": 1.0,
-        "recall": 0.7454545454545455,
-        "f1": 0.8541666666666666,
-        "accuracy": 0.9745454545454545,
-        "no_skill_positive_rate": 0.1,
-        "roc_auc": 0.8727272727272727,
-        "average_precision": 0.7709090909090909
+        "recall": 0.5,
+        "f1": 0.6666666666666666,
+        "accuracy": 0.9732313575525813,
+        "no_skill_positive_rate": 0.05353728489483748,
+        "roc_auc": 0.75,
+        "average_precision": 0.5267686424474187
       },
       "rule_event": {
         "eligible_events": 42,
@@ -67,17 +67,17 @@
         "false_positive_windows": 0,
         "false_positive_sessions": 0,
         "evaluable_sessions": 280,
-        "evaluable_scoring_hours": 13.75,
+        "evaluable_scoring_hours": 13.075,
         "false_alert_episodes": 0,
         "false_alert_episodes_per_1000_evaluable_hours": 0.0
       }
     },
     "calibration": {
       "window": {
-        "n": 471,
-        "positives": 45,
+        "n": 450,
+        "positives": 24,
         "negatives": 426,
-        "tp": 45,
+        "tp": 24,
         "fp": 0,
         "tn": 426,
         "fn": 0,
@@ -85,11 +85,11 @@
         "recall": 1.0,
         "f1": 1.0,
         "accuracy": 1.0,
-        "no_skill_positive_rate": 0.09554140127388536,
+        "no_skill_positive_rate": 0.05333333333333334,
         "roc_auc": 1.0,
         "average_precision": 1.0,
-        "brier": 2.2106530918738878e-06,
-        "raw_brier": 9.07742972713948e-06
+        "brier": 1.3966965461879247e-06,
+        "raw_brier": 1.8725021969915541e-06
       },
       "event": {
         "eligible_events": 12,
@@ -105,25 +105,25 @@
         "false_positive_windows": 0,
         "false_positive_sessions": 0,
         "evaluable_sessions": 80,
-        "evaluable_scoring_hours": 3.925,
+        "evaluable_scoring_hours": 3.75,
         "false_alert_episodes": 0,
         "false_alert_episodes_per_1000_evaluable_hours": 0.0
       },
       "rule_window": {
-        "n": 471,
-        "positives": 45,
+        "n": 450,
+        "positives": 24,
         "negatives": 426,
-        "tp": 33,
+        "tp": 12,
         "fp": 0,
         "tn": 426,
         "fn": 12,
         "precision": 1.0,
-        "recall": 0.7333333333333333,
-        "f1": 0.8461538461538461,
-        "accuracy": 0.9745222929936306,
-        "no_skill_positive_rate": 0.09554140127388536,
-        "roc_auc": 0.8666666666666667,
-        "average_precision": 0.7588110403397028
+        "recall": 0.5,
+        "f1": 0.6666666666666666,
+        "accuracy": 0.9733333333333334,
+        "no_skill_positive_rate": 0.05333333333333334,
+        "roc_auc": 0.75,
+        "average_precision": 0.5266666666666667
       },
       "rule_event": {
         "eligible_events": 12,
@@ -139,29 +139,29 @@
         "false_positive_windows": 0,
         "false_positive_sessions": 0,
         "evaluable_sessions": 80,
-        "evaluable_scoring_hours": 3.925,
+        "evaluable_scoring_hours": 3.75,
         "false_alert_episodes": 0,
         "false_alert_episodes_per_1000_evaluable_hours": 0.0
       }
     },
     "test": {
       "window": {
-        "n": 705,
-        "positives": 72,
+        "n": 669,
+        "positives": 36,
         "negatives": 633,
-        "tp": 71,
+        "tp": 34,
         "fp": 0,
         "tn": 633,
-        "fn": 1,
+        "fn": 2,
         "precision": 1.0,
-        "recall": 0.9861111111111112,
-        "f1": 0.993006993006993,
-        "accuracy": 0.9985815602836879,
-        "no_skill_positive_rate": 0.10212765957446808,
+        "recall": 0.9444444444444444,
+        "f1": 0.9714285714285714,
+        "accuracy": 0.9970104633781763,
+        "no_skill_positive_rate": 0.053811659192825115,
         "roc_auc": 1.0,
         "average_precision": 1.0,
-        "brier": 1.4971206132426876e-06,
-        "raw_brier": 6.156894421430677e-06
+        "brier": 1.0142341311687006e-06,
+        "raw_brier": 1.3515004872754357e-06
       },
       "event": {
         "eligible_events": 18,
@@ -173,29 +173,29 @@
           1.0
         ],
         "lead_median_s": 105.0,
-        "lead_p10_s": 105.0,
+        "lead_p10_s": 96.0,
         "false_positive_windows": 0,
         "false_positive_sessions": 0,
         "evaluable_sessions": 120,
-        "evaluable_scoring_hours": 5.875,
+        "evaluable_scoring_hours": 5.575,
         "false_alert_episodes": 0,
         "false_alert_episodes_per_1000_evaluable_hours": 0.0
       },
       "rule_window": {
-        "n": 705,
-        "positives": 72,
+        "n": 669,
+        "positives": 36,
         "negatives": 633,
-        "tp": 54,
+        "tp": 18,
         "fp": 0,
         "tn": 633,
         "fn": 18,
         "precision": 1.0,
-        "recall": 0.75,
-        "f1": 0.8571428571428571,
-        "accuracy": 0.9744680851063829,
-        "no_skill_positive_rate": 0.10212765957446808,
-        "roc_auc": 0.875,
-        "average_precision": 0.7755319148936171
+        "recall": 0.5,
+        "f1": 0.6666666666666666,
+        "accuracy": 0.9730941704035875,
+        "no_skill_positive_rate": 0.053811659192825115,
+        "roc_auc": 0.75,
+        "average_precision": 0.5269058295964126
       },
       "rule_event": {
         "eligible_events": 18,
@@ -211,7 +211,7 @@
         "false_positive_windows": 0,
         "false_positive_sessions": 0,
         "evaluable_sessions": 120,
-        "evaluable_scoring_hours": 5.875,
+        "evaluable_scoring_hours": 5.575,
         "false_alert_episodes": 0,
         "false_alert_episodes_per_1000_evaluable_hours": 0.0
       }
@@ -220,94 +220,22 @@
   "test_by_seed": {
     "526660992": {
       "window": {
-        "n": 231,
-        "positives": 24,
+        "n": 219,
+        "positives": 12,
         "negatives": 207,
-        "tp": 24,
+        "tp": 11,
         "fp": 0,
         "tn": 207,
-        "fn": 0,
-        "precision": 1.0,
-        "recall": 1.0,
-        "f1": 1.0,
-        "accuracy": 1.0,
-        "no_skill_positive_rate": 0.1038961038961039,
-        "roc_auc": 1.0,
-        "average_precision": 1.0,
-        "brier": 1.2384816350444428e-06,
-        "raw_brier": 5.136046642775205e-06
-      },
-      "event": {
-        "eligible_events": 6,
-        "hit_events": 6,
-        "missed_events": 0,
-        "event_recall": 1.0,
-        "event_recall_wilson95": [
-          0.6096657120978346,
-          1.0
-        ],
-        "lead_median_s": 105.0,
-        "lead_p10_s": 105.0,
-        "false_positive_windows": 0,
-        "false_positive_sessions": 0,
-        "evaluable_sessions": 40,
-        "evaluable_scoring_hours": 1.925,
-        "false_alert_episodes": 0,
-        "false_alert_episodes_per_1000_evaluable_hours": 0.0
-      },
-      "rule_window": {
-        "n": 231,
-        "positives": 24,
-        "negatives": 207,
-        "tp": 18,
-        "fp": 0,
-        "tn": 207,
-        "fn": 6,
-        "precision": 1.0,
-        "recall": 0.75,
-        "f1": 0.8571428571428571,
-        "accuracy": 0.974025974025974,
-        "no_skill_positive_rate": 0.1038961038961039,
-        "roc_auc": 0.875,
-        "average_precision": 0.7759740259740259
-      },
-      "rule_event": {
-        "eligible_events": 6,
-        "hit_events": 6,
-        "missed_events": 0,
-        "event_recall": 1.0,
-        "event_recall_wilson95": [
-          0.6096657120978346,
-          1.0
-        ],
-        "lead_median_s": 75.0,
-        "lead_p10_s": 75.0,
-        "false_positive_windows": 0,
-        "false_positive_sessions": 0,
-        "evaluable_sessions": 40,
-        "evaluable_scoring_hours": 1.925,
-        "false_alert_episodes": 0,
-        "false_alert_episodes_per_1000_evaluable_hours": 0.0
-      }
-    },
-    "797503066": {
-      "window": {
-        "n": 237,
-        "positives": 24,
-        "negatives": 213,
-        "tp": 23,
-        "fp": 0,
-        "tn": 213,
         "fn": 1,
         "precision": 1.0,
-        "recall": 0.9583333333333334,
-        "f1": 0.9787234042553191,
-        "accuracy": 0.9957805907172996,
-        "no_skill_positive_rate": 0.10126582278481013,
+        "recall": 0.9166666666666666,
+        "f1": 0.9565217391304348,
+        "accuracy": 0.9954337899543378,
+        "no_skill_positive_rate": 0.0547945205479452,
         "roc_auc": 1.0,
         "average_precision": 1.0,
-        "brier": 2.40587062111284e-06,
-        "raw_brier": 9.56293856488274e-06
+        "brier": 1.2136564637392686e-06,
+        "raw_brier": 1.6203222393171864e-06
       },
       "event": {
         "eligible_events": 6,
@@ -323,25 +251,25 @@
         "false_positive_windows": 0,
         "false_positive_sessions": 0,
         "evaluable_sessions": 40,
-        "evaluable_scoring_hours": 1.975,
+        "evaluable_scoring_hours": 1.825,
         "false_alert_episodes": 0,
         "false_alert_episodes_per_1000_evaluable_hours": 0.0
       },
       "rule_window": {
-        "n": 237,
-        "positives": 24,
-        "negatives": 213,
-        "tp": 18,
+        "n": 219,
+        "positives": 12,
+        "negatives": 207,
+        "tp": 6,
         "fp": 0,
-        "tn": 213,
+        "tn": 207,
         "fn": 6,
         "precision": 1.0,
-        "recall": 0.75,
-        "f1": 0.8571428571428571,
-        "accuracy": 0.9746835443037974,
-        "no_skill_positive_rate": 0.10126582278481013,
-        "roc_auc": 0.875,
-        "average_precision": 0.7753164556962026
+        "recall": 0.5,
+        "f1": 0.6666666666666666,
+        "accuracy": 0.9726027397260274,
+        "no_skill_positive_rate": 0.0547945205479452,
+        "roc_auc": 0.75,
+        "average_precision": 0.5273972602739726
       },
       "rule_event": {
         "eligible_events": 6,
@@ -357,17 +285,89 @@
         "false_positive_windows": 0,
         "false_positive_sessions": 0,
         "evaluable_sessions": 40,
-        "evaluable_scoring_hours": 1.975,
+        "evaluable_scoring_hours": 1.825,
+        "false_alert_episodes": 0,
+        "false_alert_episodes_per_1000_evaluable_hours": 0.0
+      }
+    },
+    "797503066": {
+      "window": {
+        "n": 225,
+        "positives": 12,
+        "negatives": 213,
+        "tp": 11,
+        "fp": 0,
+        "tn": 213,
+        "fn": 1,
+        "precision": 1.0,
+        "recall": 0.9166666666666666,
+        "f1": 0.9565217391304348,
+        "accuracy": 0.9955555555555555,
+        "no_skill_positive_rate": 0.05333333333333334,
+        "roc_auc": 1.0,
+        "average_precision": 1.0,
+        "brier": 1.2162550785012027e-06,
+        "raw_brier": 1.6265428770993172e-06
+      },
+      "event": {
+        "eligible_events": 6,
+        "hit_events": 6,
+        "missed_events": 0,
+        "event_recall": 1.0,
+        "event_recall_wilson95": [
+          0.6096657120978346,
+          1.0
+        ],
+        "lead_median_s": 105.0,
+        "lead_p10_s": 90.0,
+        "false_positive_windows": 0,
+        "false_positive_sessions": 0,
+        "evaluable_sessions": 40,
+        "evaluable_scoring_hours": 1.875,
+        "false_alert_episodes": 0,
+        "false_alert_episodes_per_1000_evaluable_hours": 0.0
+      },
+      "rule_window": {
+        "n": 225,
+        "positives": 12,
+        "negatives": 213,
+        "tp": 6,
+        "fp": 0,
+        "tn": 213,
+        "fn": 6,
+        "precision": 1.0,
+        "recall": 0.5,
+        "f1": 0.6666666666666666,
+        "accuracy": 0.9733333333333334,
+        "no_skill_positive_rate": 0.05333333333333334,
+        "roc_auc": 0.75,
+        "average_precision": 0.5266666666666667
+      },
+      "rule_event": {
+        "eligible_events": 6,
+        "hit_events": 6,
+        "missed_events": 0,
+        "event_recall": 1.0,
+        "event_recall_wilson95": [
+          0.6096657120978346,
+          1.0
+        ],
+        "lead_median_s": 75.0,
+        "lead_p10_s": 75.0,
+        "false_positive_windows": 0,
+        "false_positive_sessions": 0,
+        "evaluable_sessions": 40,
+        "evaluable_scoring_hours": 1.875,
         "false_alert_episodes": 0,
         "false_alert_episodes_per_1000_evaluable_hours": 0.0
       }
     },
     "947836339": {
       "window": {
-        "n": 237,
-        "positives": 24,
+        "n": 225,
+        "positives": 12,
         "negatives": 213,
-        "tp": 24,
+        "tp": 12,
         "fp": 0,
         "tn": 213,
         "fn": 0,
@@ -375,11 +375,11 @@
         "recall": 1.0,
         "f1": 1.0,
         "accuracy": 1.0,
-        "no_skill_positive_rate": 0.10126582278481013,
+        "no_skill_positive_rate": 0.05333333333333334,
         "roc_auc": 1.0,
         "average_precision": 1.0,
-        "brier": 8.404617613379119e-07,
-        "raw_brier": 3.745853809073188e-06
+        "brier": 6.181087801341785e-07,
+        "raw_brier": 8.148049254642504e-07
       },
       "event": {
         "eligible_events": 6,
@@ -395,25 +395,25 @@
         "false_positive_windows": 0,
         "false_positive_sessions": 0,
         "evaluable_sessions": 40,
-        "evaluable_scoring_hours": 1.975,
+        "evaluable_scoring_hours": 1.875,
         "false_alert_episodes": 0,
         "false_alert_episodes_per_1000_evaluable_hours": 0.0
       },
       "rule_window": {
-        "n": 237,
-        "positives": 24,
+        "n": 225,
+        "positives": 12,
         "negatives": 213,
-        "tp": 18,
+        "tp": 6,
         "fp": 0,
         "tn": 213,
         "fn": 6,
         "precision": 1.0,
-        "recall": 0.75,
-        "f1": 0.8571428571428571,
-        "accuracy": 0.9746835443037974,
-        "no_skill_positive_rate": 0.10126582278481013,
-        "roc_auc": 0.875,
-        "average_precision": 0.7753164556962026
+        "recall": 0.5,
+        "f1": 0.6666666666666666,
+        "accuracy": 0.9733333333333334,
+        "no_skill_positive_rate": 0.05333333333333334,
+        "roc_auc": 0.75,
+        "average_precision": 0.5266666666666667
       },
       "rule_event": {
         "eligible_events": 6,
@@ -429,10 +429,20 @@
         "false_positive_windows": 0,
         "false_positive_sessions": 0,
         "evaluable_sessions": 40,
-        "evaluable_scoring_hours": 1.975,
+        "evaluable_scoring_hours": 1.875,
         "false_alert_episodes": 0,
         "false_alert_episodes_per_1000_evaluable_hours": 0.0
       }
+    }
+  },
+  "test_scope": {
+    "total_windows": 1200,
+    "outside_model_scope": 123,
+    "withheld_by_label": {
+      "positive": 36,
+      "negative": 0,
+      "incomplete_followup": 0,
+      "prior_event": 87
     }
   }
 }

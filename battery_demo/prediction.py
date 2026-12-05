@@ -10,7 +10,7 @@ from . import engine
 
 MODEL_PATH = (Path(__file__).resolve().parents[1] / "docs" / "课程报告" / "机器学习"
               / "逻辑回归基线" / "模型参数.json")
-MODEL_ID = "p1-logit-v1"
+MODEL_ID = "p1-logit-v2"
 HORIZON = 120
 # Fixed eligibility from the published feature export: at least 24 of 30 frames.
 MIN_VALID_FRAMES = 24
@@ -27,7 +27,8 @@ def _is_number(value):
 
 def _load_model():
     model = json.loads(MODEL_PATH.read_text(encoding="utf-8"))
-    if (model["model_id"] != MODEL_ID or model["horizon_seconds"] != HORIZON
+    if (model["model_id"] != MODEL_ID or model["scope"] != "before_first_observed_red_in_battery_replay"
+            or model["horizon_seconds"] != HORIZON
             or model["features"] != FEATURES or model["sigmoid"]["input"] != "decision_function"):
         raise ValueError("Incompatible shadow model")
     for values in (model["scaler"]["mean"], model["scaler"]["scale"], model["coef"]):
@@ -82,13 +83,14 @@ def _probability(model, features):
     return exp_z / (1.0 + exp_z)
 
 
-def build_prediction(replay_id, battery_id, index, rows, last_sample):
+def build_prediction(replay_id, battery_id, index, rows, last_sample, first_red_index):
     evidence = [_window(i, rows.get(i)) for i in range(max(0, index - 2), index + 1)]
     response = {
         "status": "insufficient_data", "reason": "insufficient_windows",
         "score": None, "threshold": None, "flagged": None,
         "model_id": MODEL_ID, "horizon_seconds": HORIZON,
         "replay_id": replay_id, "battery_id": battery_id,
+        "first_red_end_seq": None if first_red_index is None else (first_red_index + 1) * engine.WINDOW_SECONDS,
         "end_seq_excl": evidence[-1]["end_seq"] if evidence else None, "windows": evidence,
     }
     if len(evidence) < 3:
@@ -108,6 +110,8 @@ def build_prediction(replay_id, battery_id, index, rows, last_sample):
     if (sample.get("mode") != "charge" or sample.get("seq") != last_sample["seq"]
             or not all(_is_number(sample.get(field)) for field in ("soc", "current"))):
         return {**response, "reason": "invalid_last_sample"}
+    if first_red_index is not None:
+        return {**response, "status": "outside_model_scope", "reason": "red_alert_observed"}
     changes = [round(evidence[-1][field] - evidence[0][field], 3) for field in MEASURES]
     features = [*measurements, *changes, sample["soc"], sample["current"]]
     try:

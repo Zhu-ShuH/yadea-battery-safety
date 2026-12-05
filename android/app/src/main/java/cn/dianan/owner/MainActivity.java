@@ -20,6 +20,8 @@ import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 import java.io.IOException;
+import java.text.DateFormat;
+import java.util.Date;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -39,7 +41,7 @@ public final class MainActivity extends Activity {
     private boolean foreground, busy, submitting;
     private LinearLayout shell, body, records;
     private ScrollView scroll;
-    private TextView notice;
+    private TextView notice, overviewSyncTime;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -122,6 +124,12 @@ public final class MainActivity extends Activity {
         notice = ui.text("", 14, MUTED, false);
         notice.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         ui.add(body, notice, 7);
+        overviewSyncTime = null;
+        if (signedIn && ticketId == null) {
+            overviewSyncTime = ui.text("", 14, MUTED, false);
+            overviewSyncTime.setVisibility(View.GONE);
+            ui.add(body, overviewSyncTime, 4);
+        }
         records = ui.column();
         ui.add(body, records, 0);
     }
@@ -237,8 +245,14 @@ public final class MainActivity extends Activity {
                 if (error == null) {
                     try {
                         show.accept(result);
+                        if (overviewSyncTime != null) {
+                            String receivedAt = DateFormat.getDateTimeInstance().format(new Date());
+                            overviewSyncTime.setText("风险摘要上次同步：" + receivedAt + "（手机本地时间）");
+                            overviewSyncTime.setVisibility(View.VISIBLE);
+                        }
                         feedback("已同步 · 页面停留时每 5 秒更新", false);
                     } catch (JSONException invalid) {
+                        clearRecords();
                         feedback("服务记录格式异常，请刷新后重试。", true);
                     }
                 } else if (error instanceof OwnerApi.Failure && ((OwnerApi.Failure) error).status == 401) {
@@ -249,9 +263,7 @@ public final class MainActivity extends Activity {
                             error instanceof JSONException ? "服务记录格式异常。" : "连接失败，请检查网络、服务地址或 USB 转发。";
                     if (error instanceof OwnerApi.Failure &&
                             (((OwnerApi.Failure) error).status == 403 || ((OwnerApi.Failure) error).status == 404)) {
-                        lastData = null;
-                        records.removeAllViews();
-                        checkButtons.clear();
+                        clearRecords();
                     }
                     if (post) note += " 请刷新工单记录确认申请结果。";
                     else if (lastData != null) note += " 当前显示上次同步的记录。";
@@ -267,6 +279,16 @@ public final class MainActivity extends Activity {
     }
 
     private final java.util.List<Button> checkButtons = new java.util.ArrayList<>();
+
+    private void clearRecords() {
+        lastData = null;
+        checkButtons.clear();
+        records.removeAllViews();
+        if (overviewSyncTime != null) {
+            overviewSyncTime.setText("");
+            overviewSyncTime.setVisibility(View.GONE);
+        }
+    }
 
     private static String value(JSONObject item, String key) {
         return item.isNull(key) ? "" : item.optString(key, "");
@@ -311,23 +333,25 @@ public final class MainActivity extends Activity {
             String battery = required(pack, "battery_id"), severity = value(pack, "severity");
             LinearLayout card = ui.card(records), heading = ui.row();
             ui.weighted(heading, ui.text(battery, 23, INK, true));
+            String quality = value(pack, "data_status");
+            boolean hasTelemetry = "valid".equals(quality);
             String risk;
             int color;
             switch (severity) {
                 case "red": risk = "高风险提醒"; color = ERROR; break;
                 case "yellow": risk = "风险提醒"; color = 0xff89601b; break;
                 case "normal":
-                    String quality = value(pack, "data_status");
-                    if ("waiting".equals(quality) || "insufficient".equals(quality)) {
-                        risk = "数据不足"; color = MUTED;
-                    } else {
-                        risk = "暂无规则提醒"; color = GREEN;
-                    }
+                    risk = hasTelemetry ? "暂无规则提醒" : "风险待确认";
+                    color = hasTelemetry ? GREEN : MUTED;
                     break;
-                default: risk = "数据不足"; color = MUTED;
+                default: risk = "风险待确认"; color = MUTED;
             }
             heading.addView(ui.text(risk, 15, color, true));
             ui.add(card, heading, 0);
+            if (!hasTelemetry) {
+                String note = "waiting".equals(quality) ? "遥测数据不足，正在等待首个窗口" : "遥测数据不足，当前窗口缺少有效采样";
+                ui.add(card, ui.text(note, 15, MUTED, true), 6);
+            }
             String ticket = value(pack, "ticket_id"), event = value(pack, "event_id");
             if (!ticket.isEmpty()) ui.add(card, ui.button("查看本次工单", false, v -> open(ticket)), 8);
             else if (!event.isEmpty()) {

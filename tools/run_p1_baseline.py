@@ -23,7 +23,11 @@ KEY = ("replay_key", "battery_id", "end_seq_excl")
 META = (*KEY, "score_time_utc")
 SPLITS = {"train": "训练集", "calibration": "校准集", "test": "测试集"}
 STATUSES = {"positive": 1, "negative": 0, "incomplete_followup": None, "prior_event": None}
-MODEL_ID = "p1-logit-v1"
+MODEL_ID = "p1-logit-v2"
+SPLIT_ID = "p1-logit-v1"
+WINDOW_SECONDS = 30
+SLOPE_LIMIT = 1.230
+SPREAD_LIMIT = 20.000
 
 
 def read_index(path, required):
@@ -42,7 +46,8 @@ def read_index(path, required):
 
 
 def load_observations(data_dir):
-    features = read_index(data_dir / FEATURE_FILE, (*META, *FEATURES))
+    counts = ("n_valid_l2", "n_valid_l1", "n_valid_l0")
+    features = read_index(data_dir / FEATURE_FILE, (*META, *FEATURES, *counts))
     labels = read_index(data_dir / LABEL_FILE, (*META, "label_status", "label_120s",
                                               "event_seq", "horizon_end_seq", "followup_s"))
     if features.keys() != labels.keys():
@@ -72,11 +77,29 @@ def load_observations(data_dir):
         measures = {name: float(sample[name]) for name in FEATURES}
         if not all(math.isfinite(x) for x in measures.values()):
             raise ValueError(f"{key}: non-finite feature")
+        if not all(24 <= int(sample[field]) <= 30 for field in counts):
+            raise ValueError(f"{key}: invalid input window for the exported charge cohort")
         observations.append({
             **{name: sample[name] for name in META}, **measures,
             "root_seed": int(match[1]), "end_seq_excl": t, "event_seq": event,
             "label_status": status, "label_120s": label,
         })
+    # This fixed feature table begins at the third charge window for every
+    # pack. A complete prefix is needed to reconstruct the first observed red.
+    first_red, previous_end = {}, {}
+    for row in sorted(observations, key=lambda r: r["end_seq_excl"]):
+        session = (row["replay_key"], row["battery_id"])
+        end = row["end_seq_excl"]
+        if end != previous_end.get(session, 2 * WINDOW_SECONDS) + WINDOW_SECONDS:
+            raise ValueError(f"{session}: missing window in the observable alert history")
+        previous_end[session] = end
+        if session not in first_red and all(
+            row[f"slope_cmin_l{lag}"] > SLOPE_LIMIT and row[f"spread_mv_l{lag}"] > SPREAD_LIMIT
+            for lag in (2, 1, 0)
+        ):
+            first_red[session] = end
+        row["first_red_end_seq"] = first_red.get(session)
+        row["prediction_status"] = "outside_model_scope" if session in first_red else "available"
     return observations
 
 
@@ -88,7 +111,7 @@ def partition(observations):
     # The published example seed stays in training. Sort the other roots without
     # consulting labels or model outcomes; no score-level shuffling or splitting.
     def order(seed):
-        return hashlib.sha256(f"{MODEL_ID}:{seed}".encode("ascii")).digest()
+        return hashlib.sha256(f"{SPLIT_ID}:{seed}".encode("ascii")).digest()
 
     other = sorted(roots - {default_seed}, key=order)
     membership = {"train": [default_seed, *other[:6]], "calibration": other[6:8], "test": other[8:]}
@@ -104,7 +127,7 @@ def partition(observations):
 
 
 def eligible(rows):
-    return [row for row in rows if row["label_120s"] is not None]
+    return [row for row in rows if row["label_120s"] is not None and row["prediction_status"] == "available"]
 
 
 def matrix(rows):
@@ -114,15 +137,23 @@ def matrix(rows):
 def v1_alert(row):
     # For these adjacent valid charge windows, a current v1 yellow or red
     # signal requires two consecutive exceedances in at least one channel.
-    return int((row["slope_cmin_l0"] > 1.230 and row["slope_cmin_l1"] > 1.230)
-               or (row["spread_mv_l0"] > 20.000 and row["spread_mv_l1"] > 20.000))
+    return int((row["slope_cmin_l0"] > SLOPE_LIMIT and row["slope_cmin_l1"] > SLOPE_LIMIT)
+               or (row["spread_mv_l0"] > SPREAD_LIMIT and row["spread_mv_l1"] > SPREAD_LIMIT))
 
 
 def score(model, rows):
-    raw, calibrated = predict(model, matrix(rows))
-    return [{**row, "raw_probability": float(p0), "probability": float(p),
-             "predicted": int(p >= model["threshold"]), "rule_predicted": v1_alert(row)}
-            for row, p0, p in zip(rows, raw, calibrated, strict=True)]
+    available = [row for row in rows if row["prediction_status"] == "available"]
+    raw, calibrated = predict(model, matrix(available))
+    probabilities = iter(zip(raw, calibrated, strict=True))
+    result = []
+    for row in rows:
+        record = {**row, "raw_probability": None, "probability": None, "predicted": None,
+                  "rule_predicted": v1_alert(row)}
+        if row["prediction_status"] == "available":
+            p0, p = next(probabilities)
+            record.update(raw_probability=float(p0), probability=float(p), predicted=int(p >= model["threshold"]))
+        result.append(record)
+    return result
 
 
 def write_csv(path, fields, rows):
@@ -150,6 +181,7 @@ def write_bundle(stage, data_dir):
                       matrix(cal), [r["label_120s"] for r in cal])
     model.update({
         "model_id": MODEL_ID, "horizon_seconds": 120,
+        "scope": "before_first_observed_red_in_battery_replay",
         "split_roots": {split: [m["root_seed"] for m in manifest if m["split"] == split] for split in SPLITS},
         "input_sha256": {name: hashlib.sha256((data_dir / name).read_bytes()).hexdigest()
                          for name in (FEATURE_FILE, LABEL_FILE)},
@@ -167,9 +199,13 @@ def write_bundle(stage, data_dir):
         str(seed): evaluate(eligible([r for r in test_rows if r["root_seed"] == seed]))
         for seed in frozen["split_roots"]["test"]
     }
-    metrics = {"splits": results, "test_by_seed": test_by_seed}
+    withheld = Counter(row["label_status"] for row in test_rows if row["prediction_status"] == "outside_model_scope")
+    metrics = {"splits": results, "test_by_seed": test_by_seed,
+               "test_scope": {"total_windows": len(test_rows), "outside_model_scope": sum(withheld.values()),
+                              "withheld_by_label": {label: withheld[label] for label in STATUSES}}}
     write_csv(stage / "测试集预测.csv", ("root_seed", *META, "label_status", "label_120s", "event_seq",
-              "raw_probability", "probability", "predicted", "rule_predicted"), test_rows)
+              "prediction_status", "first_red_end_seq", "raw_probability", "probability", "predicted",
+              "rule_predicted"), test_rows)
     write_json(stage / "评估指标.json", metrics)
     (stage / "评估报告.md").write_text(render_report(metrics, frozen, manifest, test_rows), encoding="utf-8")
 

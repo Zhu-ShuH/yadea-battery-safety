@@ -108,14 +108,23 @@ def test_quality_submits_a_batch_signal_and_engineering_records_its_result(clien
     draft = {"signal_id": signal["id"], "owner": "研发工程师", "hypothesis": "复核电芯一致性",
              "action": "比较固定种子的规则回放"}
     post(client, improvements, "north", draft, 403)
+    post(client, improvements, "quality", {**draft, "result": "未经研发复验"}, 403)
+    assert get_json(client, improvements, "engineer")["improvements"] == []
     record = post(client, improvements, "quality", draft, 201)
-    assert [row["id"] for row in get_json(client, improvements, "engineer")["improvements"]] == [record["id"]]
+    second = post(client, improvements, "quality", {**draft, "owner": "另一负责人", "hypothesis": "复核温度测点"}, 201)
+    ids = [second["id"], record["id"]]
+    for role in ("quality", "engineer"):
+        linked, = get_json(client, API + "/quality", role)["signals"]
+        assert linked["improvement_ids"] == ids
+        assert linked["improvement_id"] == second["id"]
+    assert [row["id"] for row in get_json(client, improvements, "engineer")["improvements"]] == ids
     detail = f"{improvements}/{record['id']}"
     assert post(client, detail + "/compare", "engineer", {})["comparison"]
     result = {"result": "已记录模拟规则复验"}
     assert client.patch(detail, headers=auth("quality"), json=result).status_code == 403
     saved = client.patch(detail, headers=auth("engineer"), json=result)
     assert saved.status_code == 200 and saved.json()["result"] == result["result"]
+    assert get_json(client, improvements, "engineer")["improvements"][0]["result"] == ""
 
 
 def test_owner_request_upgrades_and_only_the_assigned_station_processes_it(client):
@@ -148,6 +157,9 @@ def test_owner_request_upgrades_and_only_the_assigned_station_processes_it(clien
     assert get_json(client, event + "/explain", "analyst")["citations"]
 
     assign = {"action": "assign", "site": "north", "request_id": "dispatch-a01"}
+    assert [s["id"] for s in get_json(client, queue, "dispatch", scope="all")["sites"]] == ["north", "east"]
+    post(client, action, "dispatch", {**assign, "site": "south"}, 422)
+    assert get_json(client, public_detail, "owner-a")["status"] == "pending"
     assert post(client, action, "dispatch", assign)["status"] == "assigned"
     north_queue = get_json(client, queue, "north", scope="all")
     assert [item["id"] for item in north_queue["tickets"]] == [ticket]

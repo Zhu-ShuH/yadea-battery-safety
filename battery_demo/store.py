@@ -10,11 +10,11 @@ from uuid import uuid4
 
 from . import engine, prediction
 
-SITES = [
+SITES = (
     {"id": "north", "label": "城北服务站（模拟）"},
     {"id": "east", "label": "城东服务站（模拟）"},
     {"id": "south", "label": "城南服务站（模拟）"},
-]
+)
 OUTCOMES = {"confirmed": "确认异常", "not_found": "未发现异常", "data_issue": "数据问题"}
 OWNER_PROGRESS = {"create": "pending", "reopen": "pending", "assign": "assigned",
                   "review": "reviewed", "close": "closed"}
@@ -160,11 +160,21 @@ class Store:
         public = {key: value for key, value in row.items() if key != "next_tick"}
         return {**public, "total_windows": engine.TOTAL_WINDOWS, "window_seconds": engine.WINDOW_SECONDS}
 
-    def create_replay(self, scenario, seed):
+    def _require_current_replay(self, expected_id):
+        # Reserve the writer before comparing so another service cannot switch
+        # replays between this check and the requested mutation.
+        if not self.db.in_transaction:
+            self.db.execute("BEGIN IMMEDIATE")
+        if self._latest()["id"] != expected_id:
+            raise StoreError(409, "当前回放已切换，请核对最新回放后重试")
+
+    def create_replay(self, scenario, seed, *, expected_current_id=None):
         if scenario not in engine.SCENARIOS:
             raise StoreError(422, "未知仿真场景")
         replay_id = new_id("RP")
         with self.lock, self.db:
+            if expected_current_id is not None:
+                self._require_current_replay(expected_current_id)
             self.db.execute("UPDATE replays SET status='paused',next_tick=NULL WHERE status='running'")
             self.db.execute(
                 """INSERT INTO replays(id,scenario,seed,rule_version,status,speed,created_at)
@@ -178,8 +188,10 @@ class Store:
             )
             return self._public_replay(self._latest(replay_id))
 
-    def control(self, replay_id, action, speed=None):
+    def control(self, replay_id, action, speed=None, *, current_only=False):
         with self.lock, self.db:
+            if current_only:
+                self._require_current_replay(replay_id)
             replay = self._latest(replay_id)
             if replay["status"] == "complete":
                 if action not in {"pause", "speed"}:
@@ -319,6 +331,13 @@ class Store:
                     raise StoreError(422, "请选择当前回放已提交的窗口（从 0 开始）")
                 index = latest if as_of_window is None else as_of_window
                 size = engine.WINDOW_SECONDS
+                # Notifications retain the original alert time after a ticket is
+                # closed or the event is resolved. Later alerts cannot affect a backfill.
+                first_red = self.db.execute(
+                    """SELECT MIN(n.window_index) FROM notifications n JOIN events e ON e.id=n.event_id
+                       WHERE e.replay_id=? AND e.battery_id=? AND n.severity='red' AND n.window_index<=?""",
+                    (replay_id, battery_id, index),
+                ).fetchone()[0]
                 rows = self.db.execute(
                     """SELECT w.idx,w.valid,w.mode,w.feature,
                               (SELECT COUNT(*) FROM samples s WHERE s.replay_id=w.replay_id
@@ -334,7 +353,8 @@ class Store:
                 ).fetchone()
             finally:
                 self.db.execute("RELEASE read_prediction")
-        return prediction.build_prediction(replay_id, battery_id, index, {r["idx"]: r for r in rows}, sample)
+        return prediction.build_prediction(replay_id, battery_id, index, {r["idx"]: r for r in rows},
+                                           sample, first_red)
 
     def state(self, battery_id=None, replay_id=None):
         with self.lock:
@@ -349,7 +369,7 @@ class Store:
             ).fetchall()
             active = self.db.execute(
                 """SELECT battery_id,id,severity FROM events WHERE replay_id=?
-                   AND (status='active' OR (severity='red' AND episode_ended=0))
+                   AND (episode_ended=0 OR (severity='red' AND status='active'))
                    ORDER BY CASE severity WHEN 'red' THEN 0 ELSE 1 END, trigger_window DESC""",
                 (run,),
             ).fetchall()
@@ -551,7 +571,7 @@ class Store:
                              AND w.battery_id=p.battery_id AND w.idx=p.completed_windows-1
                         LEFT JOIN events e ON e.id=(
                             SELECT id FROM events WHERE replay_id=p.replay_id AND battery_id=p.battery_id
-                            AND (status='active' OR (severity='red' AND episode_ended=0))
+                            AND (episode_ended=0 OR (severity='red' AND status='active'))
                             ORDER BY CASE severity WHEN 'red' THEN 0 ELSE 1 END,trigger_window DESC LIMIT 1
                         )
                         LEFT JOIN tickets t ON t.event_id=e.id
@@ -574,7 +594,7 @@ class Store:
         )]
         return row
 
-    def tickets(self, replay_id=None, *, all_replays=False, site=None):
+    def tickets(self, replay_id=None, *, all_replays=False, site=None, service_sites=SITES):
         with self.lock:
             if replay_id and site:
                 self._one("""SELECT 1 FROM tickets t JOIN events e ON e.id=t.event_id
@@ -587,9 +607,9 @@ class Store:
                    ORDER BY CASE t.status WHEN 'closed' THEN 1 ELSE 0 END, t.rowid""", (run, run, site, site),
             ).fetchall()
             return {"tickets": [self._ticket(row["id"], site=site) for row in ids],
-                    "sites": [s for s in SITES if site is None or s["id"] == site]}
+                    "sites": [s for s in service_sites if site is None or s["id"] == site]}
 
-    def ticket_action(self, ticket_id, body, *, site=None):
+    def ticket_action(self, ticket_id, body, *, site=None, service_sites=SITES):
         with self.lock, self.db:
             if not self.db.in_transaction:
                 self.db.execute("BEGIN IMMEDIATE")
@@ -612,9 +632,9 @@ class Store:
             if row["status"] != expected:
                 raise StoreError(409, "工单状态已变化，请刷新后重试")
             if action == "assign":
-                target_site = next((s for s in SITES if s["id"] == body.get("site")), None)
+                target_site = next((s for s in service_sites if s["id"] == body.get("site")), None)
                 if target_site is None:
-                    raise StoreError(422, "请选择模拟网点")
+                    raise StoreError(422, "请选择已配置办理账号的服务站")
                 self.db.execute("UPDATE tickets SET status='assigned',site=? WHERE id=?", (target_site["id"], ticket_id))
                 detail = f"指派至{target_site['label']}"
             elif action == "review":
@@ -700,15 +720,22 @@ class Store:
         with self.lock:
             replay = self._latest(replay_id)
             packs, batches = self._batches(replay["id"])
-            signals = [self._signal_to_public(r) for r in self.db.execute(
-                """SELECT s.*, (SELECT i.id FROM improvements i WHERE i.signal_id=s.id
-                                ORDER BY i.rowid DESC LIMIT 1) AS improvement_id
-                   FROM signals s WHERE s.replay_id=? ORDER BY s.batch""", (replay["id"],)
-            )]
+            signals_by_id = {}
+            for row in self.db.execute(
+                """SELECT s.*, i.id AS improvement_id FROM signals s
+                   LEFT JOIN improvements i ON i.signal_id=s.id
+                   WHERE s.replay_id=? ORDER BY s.batch, i.rowid DESC""", (replay["id"],)
+            ):
+                if row["id"] not in signals_by_id:
+                    # Preserve the latest improvement_id field for existing clients.
+                    signals_by_id[row["id"]] = {**self._signal_to_public(row), "improvement_ids": []}
+                if row["improvement_id"] is not None:
+                    signals_by_id[row["id"]]["improvement_ids"].append(row["improvement_id"])
+            signals = list(signals_by_id.values())
             if summary_only:
                 batches = [{k: b[k] for k in ("batch", "total", "observed", "affected", "confirmed", "rate")}
                            for b in batches]
-                signals = [{k: s[k] for k in ("id", "batch", "baseline_batch", "difference", "status", "improvement_id")}
+                signals = [{k: s[k] for k in ("id", "batch", "baseline_batch", "difference", "status", "improvement_id", "improvement_ids")}
                            for s in signals]
             return {"model": packs[0]["model"], "firmware": packs[0]["firmware"], "mode": "charge",
                     "observed_window_range": [0, replay["completed_windows"]], "batches": batches,

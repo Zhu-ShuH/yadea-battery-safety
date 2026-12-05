@@ -7,6 +7,7 @@ from contextlib import closing
 import pytest
 from fastapi.testclient import TestClient
 
+from battery_demo import engine
 from battery_demo.app import create_app
 from battery_demo.store import Store
 
@@ -98,6 +99,48 @@ def test_owner_identity_controls_all_ticket_routes(enabled):
         assert client.get(OWNER + "/overview").status_code == 401
         assert client.get(OWNER + "/overview", headers=A).headers["cache-control"] == "private, no-store"
         assert client.get(f"{OWNER}/tickets/{ticket['id']}", headers=A).json()["status"] == "pending"
+
+
+@pytest.mark.parametrize("next_readings", ["calm", "upgrade"])
+def test_closing_yellow_ticket_does_not_clear_telemetry(enabled, monkeypatch, next_readings):
+    with TestClient(create_app(enabled, auto_tick=False)) as client:
+        run, event = at_yellow(client)
+        ticket = client.post(f"{OWNER}/events/{event}/request", headers=A).json()["id"]
+        for action in [
+            {"action": "assign", "site": "north"},
+            {"action": "review", "outcome": "confirmed", "evidence": "第 5 窗", "measure": "完成核查"},
+            {"action": "close"},
+        ]:
+            client.post(f"{STAFF}/tickets/{ticket}/action", headers=EMPLOYEE,
+                        json={**action, "request_id": action["action"]}).raise_for_status()
+
+        def check_risk(severity):
+            pack, = client.get(OWNER + "/overview", headers=A).json()["batteries"]
+            assert pack["severity"] == severity
+            assert client.get(STAFF + "/state", headers=EMPLOYEE).json()["selected"]["severity"] == severity
+
+        def advance():
+            client.post(f"{STAFF}/replays/{run}/control", headers=EMPLOYEE, json={"action": "step"}).raise_for_status()
+
+        check_risk("yellow")
+        assert client.get(f"{OWNER}/tickets/{ticket}", headers=A).json()["status"] == "closed"
+        if next_readings == "upgrade":
+            advance()
+            check_risk("red")
+            reopened, = client.get(OWNER + "/overview", headers=A).json()["tickets"]
+            assert reopened["id"] == ticket and reopened["status"] == "pending"
+        else:
+            # Supply healthy readings after the incident using the existing normal scenario.
+            original = engine.evaluate_window
+
+            def healthy(scenario, seed, battery, *args):
+                return original("normal" if battery == "A01" else scenario, seed, battery, *args)
+
+            monkeypatch.setattr(engine, "evaluate_window", healthy)
+            for expected in ("yellow", "yellow", "normal"):
+                advance()
+                check_risk(expected)
+            assert client.get(f"{OWNER}/tickets/{ticket}", headers=A).json()["status"] == "closed"
 
 
 def test_protected_database_stays_private_without_config(enabled, monkeypatch):

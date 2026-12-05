@@ -111,6 +111,13 @@ class TicketAccess:
             assigned.update(packs)
             self.owners[key] = tuple(packs)
 
+    @property
+    def service_sites(self):
+        if not self.by_role:
+            return SITES
+        staffed = {employee.site for employee in self.employees.values() if employee.role == "service"}
+        return [site for site in SITES if site["id"] in staffed]
+
     def authorize(self, credentials, role):
         if not self.employees:
             raise HTTPException(503, "请在服务器启动时启用并配置双端工单访问。", headers=PRIVATE)
