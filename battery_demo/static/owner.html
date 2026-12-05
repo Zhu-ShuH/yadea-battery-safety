@@ -5,9 +5,15 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#112f2a">
   <meta name="referrer" content="no-referrer">
-  <title>电安卫士 · 车主服务</title>
+  <title>雅迪 · 电池安全提醒</title>
+  <script src="/static/theme.js"></script>
+  <link rel="stylesheet" href="/static/tokens.css">
+  <link rel="stylesheet" href="/static/ui.css">
   <link rel="stylesheet" href="/static/styles.css">
   <link rel="stylesheet" href="/static/owner.css">
+  <link rel="stylesheet" href="/static/owner-reference.css">
+  <script defer src="/static/ui.js"></script>
+  <script defer src="/static/mobility.js"></script>
   <script defer src="/static/owner.js"></script>
 </head>
 <body class="owner-page">
@@ -15,10 +21,11 @@
   <a class="skip-link" href="#owner-main">跳转到主内容</a>
   <header class="owner-mast">
     <div class="owner-wrap mast-row">
-      <div class="mast-brand"><span class="brand-mark" aria-hidden="true"><span></span></span>
-        <span><strong>电安卫士</strong><small>车主服务 · 模拟数据</small></span>
-      </div>
+      <a class="mast-brand" href="/platform" aria-label="返回电安卫士平台首页"><span class="brand-mark" aria-hidden="true"><span></span></span>
+        <span><strong>雅迪 · 电池安全提醒</strong><small>车主服务 · 本地仿真</small></span>
+      </a>
       <button type="button" id="sign-out" class="mast-action" hidden>退出登录</button>
+        <button class="theme-switch" type="button" data-theme-switch><svg data-icon="system" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z"/></svg><svg data-icon="light" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2.4M12 19.6V22M4.2 4.2l1.7 1.7M18.1 18.1l1.7 1.7M2 12h2.4M19.6 12H22M4.2 19.8l1.7-1.7M18.1 5.9l1.7-1.7"/></svg><svg data-icon="dark" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.8A8.8 8.8 0 0 1 9.2 3.5a8.8 8.8 0 1 0 11.3 11.3Z"/></svg></button>
     </div>
   </header>
   <main class="owner-wrap" id="owner-main" tabindex="-1">
@@ -68,6 +75,20 @@
           <div class="ticket-list" id="ticket-list"></div>
         </section>
       </div>
+      <button type="button" class="feedback-fab" id="feedback-fab" aria-label="提交问题反馈" hidden>!</button>
+      <dialog class="feedback-dialog" id="feedback-dialog" aria-labelledby="feedback-heading">
+        <form id="feedback-form">
+          <div class="dialog-head"><h2 id="feedback-heading">提交问题反馈</h2><button type="button" id="feedback-cancel">取消</button></div>
+          <p id="feedback-vehicle"></p>
+          <fieldset id="feedback-types"><legend>问题类型</legend></fieldset>
+          <label>描述一下具体情况<textarea name="description" minlength="5" maxlength="1500" required></textarea></label>
+          <fieldset id="feedback-urgency"><legend>紧急程度</legend></fieldset>
+          <label>联系方式（选填）<input type="tel" name="contact" maxlength="100"></label>
+          <p>将附带当前模拟车辆状态与判定依据，提交给本机平台售后调度。</p>
+          <p role="status" id="feedback-result"></p>
+          <button type="submit" class="sub">提交反馈</button>
+        </form>
+      </dialog>
       <div id="detail" hidden>
         <button type="button" class="back-button" id="back">返回我的电池</button>
         <section class="detail-card">
@@ -95,5 +116,6 @@
     </button>
   </nav>
   </div>
+  <div class="toast-stack" id="toast" aria-live="polite"></div>
 </body>
 </html>

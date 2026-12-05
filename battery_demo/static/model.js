@@ -109,9 +109,10 @@
     saveButton.disabled = Boolean(busy) || !ready;
     clearButton.disabled = Boolean(busy) || !configured;
     testButton.disabled = Boolean(busy) || !configured || changed;
-    saveButton.textContent = busy === "save" ? "正在保存…" : "保存配置";
-    clearButton.textContent = busy === "clear" ? "正在清除…" : "清除配置";
-    testButton.textContent = busy === "test" ? "正在测试…" : "测试连接";
+    // 忙碌态统一用 aria-busy + 转圈，保留按钮文字，避免宽度跳动。
+    window.ui?.busy?.(saveButton, busy === "save");
+    window.ui?.busy?.(clearButton, busy === "clear");
+    window.ui?.busy?.(testButton, busy === "test");
 
     if (!ready) {
       connection.textContent = busy === "load" ? "正在读取配置…" : "配置未读取";
@@ -240,7 +241,7 @@
   }));
 
   testButton.addEventListener("click", () => run("test", async () => {
-    const result = await request(resource + "/test", { method: "POST", body: {} });
+    const result = await request(resource + "/test", { method: "POST", body: {}, timeout: 18000 });
     const feedback = result.message || (result.ok ? "雅迪云模型连接成功。" : "连接测试失败，请核对配置。");
     message(feedback, result.ok ? "success" : "error");
   }));

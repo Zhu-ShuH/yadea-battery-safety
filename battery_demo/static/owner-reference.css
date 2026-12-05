@@ -1,0 +1,68 @@
+/* 车主端「参考视图」皮肤层
+ * 曾经在这里另起一套蓝灰令牌覆盖 owner.css，是跨端色不一致的来源之一。
+ * 现在全部改用 tokens.css 的共享令牌，本文件不再声明颜色变量。 */
+body.owner-page{background:var(--surface-outside)}
+.owner-page .owner-app,.owner-page .owner-wrap{background:var(--surface-2)}.owner-page .mast-row{background:var(--surface);padding:14px 18px}.owner-mast .mast-brand{color:var(--ink);text-decoration:none}.owner-page .mast-action{color:var(--muted)}.owner-page .owner-section{margin:0}.owner-page #owner-main{padding:0 0 72px}.owner-page .page-toolbar,.owner-page #sync-line{padding-inline:18px}.owner-page .page-toolbar{margin:0;padding-top:8px}.owner-page .page-toolbar h1{font-size:16px!important}.owner-page #packs-title{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+@scope (.reference-view) {
+.hero .row{display:flex;align-items:center;gap:11px}
+.dot{width:13px;height:13px;border-radius:50%;flex:none}
+.hero h1{font-size:23px;font-weight:600;line-height:1.35}
+.hero p{margin-top:8px;font-size:14px;color:var(--muted)}
+.advice{margin-top:14px;border-radius:12px;padding:12px 13px;background:var(--surface-2)}
+.advice .t{font-size:14.5px;line-height:1.6}
+.advice .d{font-size:12px;color:var(--quiet);margin-top:6px}
+.kpis{display:grid;grid-template-columns:1fr 1fr 1fr;gap:9px;background:var(--surface);padding:14px 18px;border-bottom:8px solid var(--surface-2)}
+.kpis .k{background:var(--surface-2);border-radius:12px;padding:11px 10px}
+.kpis .k .l{font-size:11.5px;color:var(--quiet)}
+.kpis .k .v{font-size:21px;font-weight:600;font-family:var(--mono);margin-top:3px;line-height:1.2}
+.kpis .k .v small{font-size:12px;font-weight:400;font-family:inherit}
+.kpis .k .s{font-size:11px;color:var(--quiet);margin-top:5px}
+.bar{height:4px;border-radius:2px;background:var(--line-soft);overflow:hidden;margin-top:7px}
+.bar i{display:block;height:100%;border-radius:2px}
+h2{font-size:13px;color:var(--quiet);font-weight:400;margin-bottom:9px}
+.veh{display:flex;gap:9px}
+.veh button{flex:1;text-align:left;background:var(--surface-2);border:1px solid transparent;border-radius:12px;padding:10px 11px;font-family:inherit;cursor:pointer}
+.veh button.on{border-color:var(--accent);background:var(--accent-soft)}
+.veh .n{font-size:14px;font-weight:600}
+.veh .i{font-size:11px;color:var(--quiet);font-family:var(--mono);margin-top:2px}
+.veh .s{font-size:12px;color:var(--muted);margin-top:5px}
+details{background:var(--surface);padding:0}
+details summary{list-style:none;padding:15px 18px;font-size:14px;cursor:pointer;color:var(--muted)}
+details summary::-webkit-details-marker{display:none}
+details summary:after{content:"　›";color:var(--quiet)}
+details[open] summary:after{content:"　⌄"}
+details .c{padding:0 18px 16px;font-size:13px;color:var(--muted);line-height:1.8}
+.btn{display:block;width:calc(100% - 36px);margin:14px 18px 0;padding:13px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font-size:15px;font-family:inherit;cursor:pointer}
+.btn.p{background:var(--accent-solid);border-color:var(--accent-solid);color:var(--on-accent)}
+
+.demo{padding:0 18px 26px;font-size:12px;text-align:center}
+.demo button{background:none;border:none;color:var(--quiet);font-size:12px;text-decoration:underline;cursor:pointer;font-family:inherit}
+.pill{display:inline-block;border-radius:6px;padding:2px 8px;font-size:12px;font-weight:600}
+
+.fbsec{background:var(--surface);padding:16px 18px;border-bottom:8px solid var(--surface-2)}
+.fbcard{border:1px solid var(--line);border-radius:12px;padding:13px 14px;background:var(--surface-2)}
+.fbmain{display:flex;gap:11px;align-items:flex-start}
+.fbicon{width:34px;height:34px;border-radius:9px;background:var(--accent-soft);color:var(--accent-strong);display:flex;align-items:center;justify-content:center;font-size:17px;flex:none}
+.fbt{font-size:14.5px;font-weight:600}
+.fbd{font-size:12.5px;color:var(--muted);margin-top:4px;line-height:1.7}
+.btnp{width:100%;margin-top:12px;padding:12px;border-radius:11px;border:0;background:var(--accent-solid);color:var(--on-accent);font-size:15px;font-family:inherit;font-weight:600;cursor:pointer}
+.btnp:active{opacity:.85}
+.fbitem{border:1px solid var(--line);border-radius:11px;padding:11px 12px;margin-top:9px}
+.fbitem .fh{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.fbcat{font-size:13.5px;font-weight:600}
+.fbstat{font-size:11px;font-weight:600;padding:1px 7px;border-radius:5px;flex:none}
+.st-pending{background:var(--warn-bg);color:var(--warn)}
+.st-ack{background:var(--accent-soft);color:var(--accent-strong)}
+.st-ticket{background:var(--info-bg);color:var(--info)}
+.st-closed{background:var(--ok-bg);color:var(--ok)}
+.fbmeta{font-size:11px;color:var(--quiet);margin-top:3px;font-family:var(--mono)}
+.fbdesc{font-size:13px;color:var(--muted);margin-top:7px;line-height:1.7}
+.fbreply{margin-top:8px;background:var(--ok-bg);border-radius:8px;padding:8px 10px;font-size:12.5px;line-height:1.7}
+.fbreply b{color:var(--ok)}
+
+section{background:var(--surface);padding:18px;border-bottom:8px solid var(--surface-2)}.kpis .v{overflow-wrap:anywhere}.veh{flex-wrap:wrap}.veh button{min-width:85px}.veh button:focus-visible,.btnp:focus-visible{outline:2px solid var(--accent)}
+}
+.reference-view{background:var(--surface);color:var(--ink)}.reference-view h1,.reference-view h2,.reference-view p{margin:0}.reference-view .kpis .v{font-size:20px}.reference-view .kpis .l{font-size:12px}.reference-view .mob-section{background:var(--surface);color:var(--ink);padding:14px;border-bottom:1px solid var(--line)}.reference-view .owner-mobility{padding:14px}.reference-view .ticket-actions{padding:0 18px 12px}.owner-page #tickets-section{padding:18px;background:var(--surface)}.reference-view .veh .on{font-weight:600}
+.feedback-dialog{max-width:430px;width:100%;border:0;border-radius:18px 18px 0 0;padding:18px;margin:auto auto 0;max-height:88dvh;color:var(--ink);background:var(--surface)}.feedback-dialog::backdrop{background:var(--overlay)}.feedback-dialog h2{font-size:18px}.feedback-dialog label,.feedback-dialog legend{font-size:13px}.feedback-dialog fieldset{border:0;padding:0;margin:14px 0}.feedback-dialog .chip{display:inline-block;margin:3px;border:1px solid var(--line-strong);border-radius:9px;padding:6px 8px}.feedback-dialog .chip:has(:checked){background:var(--accent-soft);border-color:var(--accent)}.feedback-dialog .chip input{width:12px}.feedback-dialog textarea,.feedback-dialog input[type=tel]{width:100%;margin-block:6px 12px;padding:10px;border:1px solid var(--line-strong);border-radius:8px;font:inherit;background:var(--surface);color:var(--ink)}.feedback-dialog textarea{min-height:80px}.feedback-dialog .sub,.feedback-fab{border:0;color:var(--on-accent);background:var(--accent-solid);cursor:pointer}.feedback-dialog .sub{width:100%;border-radius:10px;padding:12px}.feedback-fab{position:fixed;bottom:84px;right:max(12px,calc(50% - 200px));width:44px;height:44px;z-index:6;border-radius:50%;font-size:20px}.feedback-dialog .dialog-head{display:flex;justify-content:space-between;align-items:center}.feedback-dialog p{font-size:13px;margin:8px 0}.owner-page .fbitem{overflow-wrap:anywhere}
+@media(min-width:480px){.owner-page .owner-app{margin:18px auto;border-radius:18px;overflow:hidden;box-shadow:var(--shadow-2)}}
+.aging-details{border-bottom:8px solid var(--surface-2)}.aging-details p{margin:0 0 8px}.aging-measurements{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}.aging-measurements th,.aging-measurements td{padding:5px;text-align:right;border-bottom:1px solid var(--line-soft)}.aging-measurements th:first-child,.aging-measurements td:first-child{text-align:left}

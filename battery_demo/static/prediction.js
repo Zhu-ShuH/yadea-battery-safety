@@ -110,7 +110,7 @@ function createAnalysisPrediction(anchor) {
     cancel();
     const staffAccess = app.session?.can_predict === true;
     const credential = staffAccess ? app.staffToken : token;
-    if (!panel || !credential || parseRoute().view !== "analysis") return;
+    if (!panel || (!credential && !document.documentElement.dataset.accountArea) || parseRoute().view !== "analysis") return;
     panel.querySelector("[data-prediction-exit]").hidden = staffAccess;
     if (!target) {
       message(stateFailed ? "回放状态加载失败，请重试连接。" : "正在读取当前回放和电池…");
@@ -127,8 +127,8 @@ function createAnalysisPrediction(anchor) {
     message("正在加载当前窗口的预测…");
     try {
       const response = await fetch(`/api/battery/prediction?${snapshot.query}`, {
-        headers: { Authorization: `Bearer ${credential}` }, signal: request.signal,
-        cache: "no-store", credentials: "omit", redirect: "error",
+        headers: credential ? { Authorization: `Bearer ${credential}` } : {}, signal: request.signal,
+        cache: "no-store", credentials: "same-origin", redirect: "error",
       });
       if (!current()) return;
       if (response.status === 401 || response.status === 403) {

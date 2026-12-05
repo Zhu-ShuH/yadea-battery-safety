@@ -194,3 +194,16 @@ def test_owner_request_upgrades_and_only_the_assigned_station_processes_it(clien
     assert public["id"] == ticket
     assert [entry["status"] for entry in public["history"]] == ["pending", "assigned", "reviewed", "closed"]
     assert review["evidence"] not in json.dumps(public, ensure_ascii=False)
+def test_owner_feedback_is_idempotent_private_and_answerable_by_dispatch(client):
+    url = OWNER + "/batteries/A01/feedback"
+    payload = {"category":"电池异常","urgency":"一般咨询","description":"模拟充电提醒复核","request_id":"case-1"}
+    item = post(client, url, "owner-a", payload, 201)
+    assert post(client, url, "owner-a", payload, 201) == item
+    post(client, url, "owner-b", payload, 404)
+    assert client.get(API + "/feedback",headers=auth("east")).status_code == 403
+    feedback, = get_json(client, API + "/feedback", "dispatch")
+    assert feedback["id"] == item["id"]
+    post(client, API + "/feedback/" + item["id"] + "/reply", "dispatch", {"reply":"已核对模拟记录"})
+    mine = get_json(client, OWNER + "/overview", "owner-a")["batteries"][0]["feedback"]
+    assert len(mine) == 1 and mine[0]["reply"] == "已核对模拟记录"
+    assert get_json(client, OWNER + "/overview", "owner-b")["batteries"][0]["feedback"] == []

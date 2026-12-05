@@ -50,7 +50,10 @@ def _digest(token):
 
 
 class TicketAccess:
-    def __init__(self):
+    def __init__(self, *, ignore_environment=False):
+        if ignore_environment:
+            self.employees, self.owners, self.by_role = {}, {}, False
+            return
         staff = os.environ.get("BATTERY_STAFF_TOKEN")
         accounts = os.environ.get("BATTERY_STAFF_ACCOUNTS")
         owners = os.environ.get("BATTERY_OWNER_BINDINGS")

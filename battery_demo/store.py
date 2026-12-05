@@ -8,7 +8,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from uuid import uuid4
 
-from . import engine, prediction
+from . import aging, aging_sim, engine, prediction, riding
 
 SITES = (
     {"id": "north", "label": "城北服务站（模拟）"},
@@ -20,6 +20,17 @@ OWNER_PROGRESS = {"create": "pending", "reopen": "pending", "assign": "assigned"
                   "review": "reviewed", "close": "closed"}
 
 SCHEMA = """
+CREATE TABLE IF NOT EXISTS aging_history (
+    seed INTEGER NOT NULL, battery_id TEXT NOT NULL, observations TEXT NOT NULL,
+    PRIMARY KEY(seed,battery_id)
+);
+CREATE TABLE IF NOT EXISTS owner_feedback (
+    id TEXT PRIMARY KEY, battery_id TEXT NOT NULL, request_id TEXT NOT NULL, category TEXT NOT NULL,
+    urgency TEXT NOT NULL, description TEXT NOT NULL, contact TEXT NOT NULL, snapshot TEXT NOT NULL,
+    created_at TEXT NOT NULL, reply TEXT NOT NULL DEFAULT '', UNIQUE(battery_id,request_id)
+);
+CREATE TABLE IF NOT EXISTS owner_rides (id TEXT PRIMARY KEY, battery_id TEXT NOT NULL, data TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS owner_ride_pack ON owner_rides(battery_id);
 CREATE TABLE IF NOT EXISTS settings (
     key TEXT PRIMARY KEY, value TEXT NOT NULL
 );
@@ -110,10 +121,24 @@ class Store:
         self.db.execute("PRAGMA foreign_keys = ON")
         self.db.execute("PRAGMA journal_mode = WAL")
         self.db.executescript(SCHEMA)
+        with self.db:
+            self._provision_aging_history()
         if bootstrap and not self.db.execute("SELECT 1 FROM replays LIMIT 1").fetchone():
             initial = self.create_replay("fleet", engine.DEFAULT_SEED)
             for _ in range(3):
                 self.control(initial["id"], "step")
+
+    def _provision_aging_history(self, replay_id=None):
+        query = """SELECT DISTINCT r.seed,p.battery_id FROM packs p JOIN replays r ON r.id=p.replay_id
+                   LEFT JOIN aging_history h ON h.seed=r.seed AND h.battery_id=p.battery_id
+                   WHERE h.seed IS NULL"""
+        params = ()
+        if replay_id is not None:
+            query += " AND r.id=?"
+            params = (replay_id,)
+        for seed, battery in self.db.execute(query, params).fetchall():
+            history = aging_sim.AgingCell(f"replay/{seed}/{battery}").observed_history()
+            self.db.execute("INSERT OR IGNORE INTO aging_history VALUES(?,?,?)", (seed,battery,encode(history)))
 
     def close(self):
         with self.lock:
@@ -186,6 +211,7 @@ class Store:
                 [(replay_id, p["battery_id"], p["model"], p["batch"], p["firmware"])
                  for p in engine.packs(scenario)],
             )
+            self._provision_aging_history(replay_id)
             return self._public_replay(self._latest(replay_id))
 
     def control(self, replay_id, action, speed=None, *, current_only=False):
@@ -403,6 +429,10 @@ class Store:
             latest = active_by_pack.get(selected_id)
             current_id = latest["id"] if latest else (alerts[0]["event_id"] if alerts else None)
             ticket = self.db.execute("SELECT id,status FROM tickets WHERE event_id=?", (current_id,)).fetchone()
+            measured = self.db.execute("SELECT observations FROM aging_history WHERE seed=? AND battery_id=?",
+                                       (replay["seed"], selected_id)).fetchone()
+            health = aging.forecast(json.loads(measured[0])) if measured else {"status":"unavailable"}
+            selected["capacity_health"] = {k: health.get(k) for k in ("status","soh","months","end_soh")}
             selected.update(windows=[json.loads(r["feature"]) for r in windows],
                             samples=[json.loads(r["payload"]) for r in samples],
                             alerts=[dict(r) for r in alerts],
@@ -577,9 +607,100 @@ class Store:
                         LEFT JOIN tickets t ON t.event_id=e.id
                         WHERE p.recency=1 ORDER BY p.battery_id""", battery_ids,
                 ).fetchall()
-                return {"batteries": [dict(r) for r in rows], "tickets": self._owner_tickets(battery_ids)}
+                return {"batteries": [self._owner_pack(dict(r)) for r in rows], "tickets": self._owner_tickets(battery_ids)}
             finally:
                 self.db.execute("RELEASE read_owner_overview")
+
+    def submit_feedback(self, battery, data):
+        with self.lock, self.db:
+            self.db.execute("BEGIN IMMEDIATE")
+            keys = ("category", "urgency", "description", "contact")
+            old = self.db.execute("SELECT * FROM owner_feedback WHERE battery_id=? AND request_id=?",
+                                  (battery, data["request_id"])).fetchone()
+            if old:
+                if any(old[k] != data[k] for k in keys):
+                    raise StoreError(409, "反馈内容已更改，请重新提交。")
+                return {"id": old["id"]}
+            packs = self.owner_overview([battery])["batteries"]
+            if not packs:
+                raise StoreError(404, "车辆不存在")
+            snapshot = {k: packs[0][k] for k in ("replay_id","severity","data_status","telemetry","charge_outlook")}
+            fid = new_id("FB")
+            self.db.execute("""INSERT INTO owner_feedback
+                (id,battery_id,request_id,category,urgency,description,contact,snapshot,created_at)
+                VALUES(?,?,?,?,?,?,?,?,?)""", (fid,battery,data["request_id"],*(data[k] for k in keys),encode(snapshot),now()))
+            return {"id": fid}
+
+    def feedback_inbox(self):
+        with self.lock:
+            return [dict(row) for row in self.db.execute("SELECT * FROM owner_feedback ORDER BY rowid DESC")]
+
+    def answer_feedback(self, fid, reply):
+        with self.lock, self.db:
+            if not self.db.execute("UPDATE owner_feedback SET reply=? WHERE id=?", (reply, fid)).rowcount:
+                raise StoreError(404, "反馈不存在")
+            return {"id": fid}
+
+    def _owner_pack(self, pack):
+        battery, replay = pack["battery_id"], pack["replay_id"]
+        record = self.db.execute("""SELECT h.observations FROM replays r JOIN aging_history h
+            ON h.seed=r.seed WHERE r.id=? AND h.battery_id=?""", (replay,battery)).fetchone()
+        try:
+            history = json.loads(record[0]) if record else []
+        except (TypeError, ValueError):
+            history = []
+        pack["aging"] = aging.forecast(history)
+        forecast = self.prediction(replay, battery)
+        windows = forecast["windows"]
+        current = windows[-1] if windows else {}
+        sample = self.db.execute(
+            "SELECT payload FROM samples WHERE replay_id=? AND battery_id=? AND seq>=? AND seq<? ORDER BY seq DESC LIMIT 1",
+            (replay, battery, current.get("start_seq", 0), current.get("end_seq", 0))).fetchone()
+        raw = json.loads(sample[0]) if sample and current.get("valid") else {}
+        pack["telemetry"] = {"soc": raw.get("soc"), "temperature": current.get("temp_max") if raw else None,
+                             "mode": raw.get("mode"), "time": raw.get("ts")}
+        verdict = forecast["status"]
+        if verdict == "available":
+            verdict = "review_suggested" if forecast["flagged"] else "below_threshold"
+        pack["charge_outlook"] = {"status": verdict,
+                                  "windows": [{k: w[k] for k in ("start_seq","end_seq","valid_count","slope","spread")}
+                                              for w in windows]}
+        trips = self.db.execute("SELECT data FROM owner_rides WHERE battery_id=? ORDER BY rowid DESC LIMIT 5",
+                                (battery,)).fetchall()
+        pack["rides"] = [riding.public(json.loads(r[0])) for r in trips]
+        pack["feedback"] = [dict(r) for r in self.db.execute(
+            "SELECT id,category,description,urgency,created_at,reply FROM owner_feedback WHERE battery_id=? ORDER BY rowid DESC",
+            (battery,))]
+        return pack
+
+    def ride_action(self, battery, action, load, expected_id, version):
+        with self.lock, self.db:
+            self.db.execute("BEGIN IMMEDIATE")
+            row = self.db.execute("SELECT data FROM owner_rides WHERE battery_id=? ORDER BY rowid DESC LIMIT 1",
+                                  (battery,)).fetchone()
+            last = json.loads(row[0]) if row else {}
+            if last.get("id") != expected_id or last.get("version", 0) != version:
+                raise StoreError(409, "行程已更新，请刷新。")
+            if action == "start":
+                if last.get("status") == "active":
+                    raise StoreError(409, "当前行程尚未结束。")
+                packs = self.owner_overview([battery])["batteries"]
+                soc = packs[0]["telemetry"]["soc"] if packs else None
+                if soc is None or soc <= 0:
+                    raise StoreError(409, "缺少有效初始电量。")
+                trip = dict(riding.start(soc), id=new_id("TR"), started_at=now())
+                self.db.execute("INSERT INTO owner_rides VALUES(?,?,?)", (trip["id"], battery, encode(trip)))
+            else:
+                if last.get("status") != "active":
+                    raise StoreError(409, "没有进行中的行程。")
+                trip = last
+                if action == "advance":
+                    riding.advance(trip, load)
+                else:
+                    trip["status"] = "finished"
+                trip["version"] += 1
+                self.db.execute("UPDATE owner_rides SET data=? WHERE id=?", (encode(trip), trip["id"]))
+            return riding.public(trip)
 
     def _ticket(self, ticket_id, *, site=None):
         row = self._one(

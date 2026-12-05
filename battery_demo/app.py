@@ -10,11 +10,12 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query, Request, Response
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 
+from .accounts import Accounts, ROSTER
 from . import engine, insights
 from .evaluation import compare
 from .model_connection import ModelConnection
@@ -29,6 +30,30 @@ ShortText = Annotated[str, Field(max_length=100)]
 
 class Input(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+
+class LoginInput(BaseModel):
+    username: Annotated[str, Field(min_length=1, max_length=100)]
+    password: Annotated[str, Field(min_length=1, max_length=256)]
+
+
+class FeedbackInput(Input):
+    category: Literal["电池异常", "充电异常", "数据不上报", "对提醒有疑问", "售后与网点", "其他建议"]
+    urgency: Literal["一般咨询", "希望尽快回复", "涉及安全，请尽快处理"]
+    description: Annotated[str, Field(min_length=5, max_length=1500)]
+    contact: Annotated[str, Field(max_length=100)] = ""
+    request_id: Annotated[str, Field(min_length=1, max_length=80)]
+
+
+class FeedbackAnswer(Input):
+    reply: Annotated[str, Field(min_length=1, max_length=1500)]
+
+
+class RideAction(Input):
+    action: Literal["start", "advance", "finish"]
+    load: Literal["easy", "city", "climb"] = "city"
+    expected_id: ShortText | None = None
+    version: Annotated[int, Field(ge=0)] = 0
 
 
 class ReplayRequest(Input):
@@ -91,10 +116,16 @@ async def run_clock(store, stopped):
 
 
 def create_app(database=None, *, transport=None, auto_tick=True):
+    use_accounts = os.environ.get("BATTERY_PASSWORD_LOGIN") == "1" or (
+        database is None and not any(os.environ.get(k) for k in ("BATTERY_STAFF_TOKEN", "BATTERY_STAFF_ACCOUNTS", "BATTERY_OWNER_BINDINGS", "BATTERY_ANALYST_TOKEN")))
     database = database or os.environ.get("BATTERY_DB", "var/battery-demo.sqlite3")
     analyst_key = os.environ.get("BATTERY_ANALYST_TOKEN", "").encode("utf-8")
     bearer = HTTPBearer(scheme_name="AnalystAccess", auto_error=False)
-    ticket_access = TicketAccess()
+    accounts = Accounts(os.environ.get("BATTERY_ACCOUNT_DIR") or Path(database).parent / "login") if use_accounts else None
+    ticket_access = TicketAccess(ignore_environment=use_accounts)
+    if accounts:
+        ticket_access.by_role = True
+        ticket_access.employees = {name: item for name, item in ROSTER.items() if isinstance(item, Employee)}
     staff_bearer = HTTPBearer(scheme_name="EmployeeAccess", auto_error=False)
     owner_bearer = HTTPBearer(scheme_name="OwnerAccess", auto_error=False)
 
@@ -108,6 +139,8 @@ def create_app(database=None, *, transport=None, auto_tick=True):
     def require_staff(request: Request, response: Response,
                       credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(staff_bearer)]):
         response.headers.update(PRIVATE)
+        if accounts:
+            return accounts.identity(request, "staff")
         if access_mode(request):
             return ticket_access.authorize(credentials, "staff")
         return DEMO
@@ -126,9 +159,12 @@ def create_app(database=None, *, transport=None, auto_tick=True):
                        credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(owner_bearer)]):
         access_mode(request)
         response.headers.update(PRIVATE)
-        return ticket_access.authorize(credentials, "owner")
+        return accounts.identity(request, "owner") if accounts else ticket_access.authorize(credentials, "owner")
 
     def require_analyst(request: Request, credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)]):
+        if accounts:
+            accounts.identity(request, "staff").require("analysis")
+            return
         if access_mode(request) == "roles":
             employee = ticket_access.authorize(credentials, "staff")
             employee.require("analysis")
@@ -159,6 +195,33 @@ def create_app(database=None, *, transport=None, auto_tick=True):
     application = FastAPI(title="电池安全预警平台", version="1.0.0", lifespan=lifespan,
                           docs_url="/api/docs", openapi_url="/api/openapi.json")
 
+    if accounts:
+        @application.middleware("http")
+        async def session_boundary(request: Request, call_next):
+            if request.url.path.startswith("/api/"):
+                if "authorization" in request.headers:
+                    return JSONResponse({"detail": "此平台仅接受账号密码登录。"}, status_code=401, headers=PRIVATE)
+                origin = request.headers.get("origin")
+                if request.method not in ("GET", "HEAD", "OPTIONS") and origin and origin != str(request.base_url).rstrip("/"):
+                    return JSONResponse({"detail": "请求来源无效。"}, status_code=403, headers=PRIVATE)
+            return await call_next(request)
+
+        @application.post("/api/login/{area}")
+        def login(area: Literal["staff", "owner"], request: Request, body: LoginInput):
+            return accounts.login(request, area, body.username, body.password)
+
+        @application.post("/api/logout/{area}")
+        def logout(area: Literal["staff", "owner"], request: Request):
+            return accounts.logout(request, area)
+
+    def workspace(request, area, filename):
+        if not accounts:
+            return FileResponse(ASSETS / filename)
+        template = filename if accounts.username(request, area) else "login.html"
+        html = (ASSETS / template).read_text(encoding="utf-8").replace(
+            '<html lang="zh-CN"', f'<html lang="zh-CN" data-account-area="{area}"')
+        return HTMLResponse(html, headers=PRIVATE)
+
     @application.exception_handler(StoreError)
     async def application_error(_request, error):
         return JSONResponse(status_code=error.code, content={"detail": str(error)}, headers=PRIVATE)
@@ -180,6 +243,28 @@ def create_app(database=None, *, transport=None, auto_tick=True):
     @owner.get("/overview")
     def owner_overview(request: Request, batteries: Annotated[tuple[str, ...], Depends(owner_batteries)]):
         return get_store(request).owner_overview(batteries)
+
+    @owner.post("/batteries/{battery_id}/feedback", status_code=201)
+    def submit_feedback(battery_id: str, body: FeedbackInput, request: Request,
+                        batteries: Annotated[tuple[str, ...], Depends(owner_batteries)]):
+        if battery_id not in batteries:
+            raise HTTPException(404, "找不到绑定电池。", headers=PRIVATE)
+        return get_store(request).submit_feedback(battery_id, body.model_dump())
+
+    @staff.get("/feedback", dependencies=[Depends(control_access)])
+    def feedback_inbox(request: Request):
+        return get_store(request).feedback_inbox()
+
+    @staff.post("/feedback/{fid}/reply", dependencies=[Depends(control_access)])
+    def reply_feedback(fid: str, body: FeedbackAnswer, request: Request):
+        return get_store(request).answer_feedback(fid, body.reply)
+
+    @owner.post("/batteries/{battery_id}/ride")
+    def owner_ride(battery_id: str, body: RideAction, request: Request,
+                   batteries: Annotated[tuple[str, ...], Depends(owner_batteries)]):
+        if battery_id not in batteries:
+            raise HTTPException(404, "找不到绑定电池。", headers=PRIVATE)
+        return get_store(request).ride_action(battery_id, body.action, body.load, body.expected_id, body.version)
 
     @owner.post("/events/{event_id}/request")
     def owner_request(event_id: str, request: Request,
@@ -301,14 +386,20 @@ def create_app(database=None, *, transport=None, auto_tick=True):
     application.include_router(staff)
     application.include_router(owner)
 
+    @application.get("/platform", include_in_schema=False)
+    def platform_homepage():
+        return FileResponse(ASSETS / "platform.html")
+
     @application.get("/owner", include_in_schema=False)
-    def owner_homepage():
-        return FileResponse(ASSETS / "owner.html")
+    def owner_homepage(request: Request):
+        return workspace(request, "owner", "owner.html")
 
     @application.get("/console", include_in_schema=False)
     @application.get("/", include_in_schema=False)
-    def homepage():
-        return FileResponse(ASSETS / "index.html")
+    def homepage(request: Request):
+        if accounts and request.url.path == "/":
+            return FileResponse(ASSETS / "platform.html")
+        return workspace(request, "staff", "index.html")
 
     application.mount("/static", StaticFiles(directory=ASSETS, check_dir=False), name="static")
     return application

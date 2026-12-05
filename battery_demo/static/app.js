@@ -63,6 +63,7 @@ function parseRoute() {
   const parameters = new URLSearchParams(split < 0 ? "" : hash.slice(split + 1));
   return {
     view: Object.hasOwn(enumViews, page) ? page : /^\/console\/?$/.test(location.pathname) ? "service" : "user",
+    desk: parameters.get("desk"), feedback: parameters.get("feedback"),
     replay: parameters.get("replay"),
     battery: parameters.get("battery"),
     event: parameters.get("event"),
@@ -92,6 +93,17 @@ function dateValue(value) {
   if (Number.isNaN(date.getTime())) return shown(value);
   return escapeText(date.toLocaleTimeString("zh-CN", {
     hour12: false, hour: "2-digit", minute: "2-digit", second: "2-digit", timeZone: "Asia/Shanghai",
+  }));
+}
+
+// 完整日期时间（Asia/Shanghai），用于时间戳的本地化显示，避免直接暴露 ISO 原文。
+function dateText(value) {
+  if (!hasValue(value)) return "—";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return shown(value);
+  return escapeText(date.toLocaleString("zh-CN", {
+    year: "numeric", month: "2-digit", day: "2-digit",
+    hour12: false, hour: "2-digit", minute: "2-digit", timeZone: "Asia/Shanghai",
   }));
 }
 
@@ -142,7 +154,7 @@ async function request(path, { method = "GET", body, timeout = 15000 } = {}) {
   if (body !== undefined) headers["Content-Type"] = "application/json";
   const response = await fetch(API + path, {
     method, headers, signal: AbortSignal.timeout(timeout), cache: "no-store",
-    credentials: "omit", redirect: "error", body: body === undefined ? undefined : JSON.stringify(body),
+    credentials: "same-origin", redirect: "error", body: body === undefined ? undefined : JSON.stringify(body),
   });
   const result = await response.json().catch(() => null);
   if (generation !== app.staffGeneration) throw new Error("员工会话已更换。");
@@ -159,6 +171,7 @@ async function request(path, { method = "GET", body, timeout = 15000 } = {}) {
 }
 
 function lockStaff(message = "") {
+  if (document.documentElement.dataset.accountArea) { location.reload(); return; }
   if (app.data && app.staffToken) {
     history.replaceState(null, "", routeHref(app.route.view));
     app.route = parseRoute();
@@ -168,9 +181,11 @@ function lockStaff(message = "") {
   app.detailGeneration++;
   clearTimeout(app.poll);
   clearTimeout(app.toast);
+  window.ui?.clearToasts?.();
   app.staffToken = "";
   app.session = null;
   app.staffLocked = true;
+  resetStaffBoard();
   app.data = null;
   app.batteryId = null;
   app.extras = {};
@@ -186,7 +201,6 @@ function lockStaff(message = "") {
   closeServiceEvidence();
   content.replaceChildren();
   controls.replaceChildren();
-  byId("toast").hidden = true;
   connectionError();
   byId("staff-token").value = "";
   byId("staff-feedback").textContent = message;
@@ -195,7 +209,7 @@ function lockStaff(message = "") {
   byId("staff-logout").hidden = true;
   byId("crumb-view").textContent = "员工登录";
   byId("model-setup").hidden = true;
-  document.querySelector(".brand").setAttribute("href", "/console");
+  document.querySelector(".brand").setAttribute("href", "/platform");
   document.body.setAttribute("data-staff-locked", "");
   window.dispatchEvent(new Event("battery:staff-locked"));
   byId("staff-token").focus();
@@ -209,12 +223,7 @@ function connectionError(message = "") {
 
 function showToast(message, error = false) {
   if (app.staffLocked) return;
-  const toast = byId("toast");
-  toast.textContent = message;
-  toast.dataset.error = String(error);
-  toast.hidden = false;
-  clearTimeout(app.toast);
-  app.toast = setTimeout(() => { toast.hidden = true; }, 4500);
+  window.ui?.showToast?.(message, error ? "error" : "info");
 }
 
 function setOptions(select, options, value) {
@@ -272,8 +281,8 @@ function renderChrome() {
   byId("view-title").textContent = role[1];
   byId("view-description").textContent = site ? "办理已指派至本网点的工单，查看来源告警与核查记录。" : role[2];
   byId("model-setup").hidden = !app.session?.can_configure_model;
-  document.querySelector(".nav-block").hidden = !app.session;
-  document.querySelector(".brand").href = routeHref(mayView("user") ? "user" : app.session?.views[0] ?? "service");
+  document.querySelector(".nav-block").hidden = !app.session || app.session.views.length < 2;
+  document.querySelector(".brand").href = "/platform";
   for (const link of document.querySelectorAll("[data-view]")) {
     link.hidden = !mayView(link.dataset.view);
     if (link.dataset.view === app.route.view) link.setAttribute("aria-current", "page");
@@ -281,6 +290,7 @@ function renderChrome() {
   }
   renderReplay();
   renderControls();
+  staffBoardChrome();
 }
 
 function renderControls() {
@@ -399,6 +409,12 @@ function bounds(values, baseline, increment) {
   return [Math.min(low, high - increment), high > low ? high : high + increment];
 }
 
+// 画布颜色取自 tokens.css，随深浅色主题变化。
+function themeColor(name, fallback) {
+  const value = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  return value || fallback;
+}
+
 function drawChart(canvas, windows, replay) {
   const width = canvas.clientWidth;
   const height = canvas.clientHeight;
@@ -409,6 +425,13 @@ function drawChart(canvas, windows, replay) {
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
   ctx.scale(ratio, ratio);
+  const palette = {
+    grid: themeColor("--chart-grid", "#deebe3"),
+    axis: themeColor("--chart-axis", "#537066"),
+    temp: themeColor("--chart-series-1", "#227c67"),
+    spread: themeColor("--chart-series-2", "#3f8f5f"),
+    fill: themeColor("--chart-series-fill", "rgba(38, 124, 103, .10)"),
+  };
   const graph = { left: 35, top: 23, right: width - 36, bottom: height - 29 };
   const interval = Number(replay?.window_seconds) || 1;
   const firstWindow = windows[0]?.window_index ?? 0;
@@ -425,16 +448,16 @@ function drawChart(canvas, windows, replay) {
   for (let line = 0; line < 5; line++) {
     const fraction = line / 4;
     const cy = graph.bottom - fraction * (graph.bottom - graph.top);
-    ctx.strokeStyle = "#deebe3";
+    ctx.strokeStyle = palette.grid;
     ctx.beginPath(); ctx.moveTo(graph.left, cy); ctx.lineTo(graph.right, cy); ctx.stroke();
-    ctx.fillStyle = "#367662";
+    ctx.fillStyle = palette.temp;
     ctx.textAlign = "right";
     ctx.fillText(String(Math.round(tempAxis[0] + fraction * (tempAxis[1] - tempAxis[0]))), graph.left - 6, cy);
-    ctx.fillStyle = "#4965a7";
+    ctx.fillStyle = palette.spread;
     ctx.textAlign = "left";
     ctx.fillText(String(Math.round(spreadAxis[0] + fraction * (spreadAxis[1] - spreadAxis[0]))), graph.right + 6, cy);
   }
-  ctx.fillStyle = "#537066";
+  ctx.fillStyle = palette.axis;
   ctx.textAlign = "center";
   const xTicks = width < 330 ? 3 : 5;
   for (let line = 0; line < xTicks; line++) {
@@ -443,8 +466,8 @@ function drawChart(canvas, windows, replay) {
   }
 
   const traces = [
-    { key: "temp_max", axis: tempAxis, ink: "#227c67", area: "rgba(38, 124, 103, .10)" },
-    { key: "spread", axis: spreadAxis, ink: "#4969b9" },
+    { key: "temp_max", axis: tempAxis, ink: palette.temp, area: palette.fill },
+    { key: "spread", axis: spreadAxis, ink: palette.spread },
   ];
   for (const trace of traces) {
     const segments = [];
@@ -592,6 +615,17 @@ function serviceQueue(tickets, selectedId) {
     })), "售后核查队列");
 }
 
+function feedbackPanel(items) {
+  if (!items?.length) return "";
+  return '<section class="panel"><h2>车主问题反馈</h2>' + items.map(f => {
+    const snap = JSON.parse(f.snapshot);
+    return `<article class="subblock"><h3>${shown(f.battery_id)} · ${shown(f.category)}</h3>
+      <p>${shown(f.id)} · ${shown(f.urgency)} · ${dateText(f.created_at)}</p><p>${shown(f.description)}</p>
+      <p>联系方式：${shown(f.contact || "未留")} · 提交时风险：${label(snap.severity)}</p>
+      ${f.reply ? `<p>已回复：${shown(f.reply)}</p>` : `<form data-form="feedback-reply" data-id="${escapeText(f.id)}"><label>回复车主<textarea name="reply" required maxlength="1500"></textarea></label><button class="button" type="submit">保存回复</button><p class="form-message" hidden></p></form>`}</article>`;
+  }).join("") + "</section>";
+}
+
 function servicePanel(details) {
   if (!details) return empty("正在读取售后工单", "");
   const tickets = getList(details.tickets);
@@ -667,7 +701,7 @@ evidenceDialog.addEventListener("close", () => {
 
 function countStrip(items) {
   return `<div class="status-strip">${items.map(([title, value]) =>
-    `<div><strong class="eyed-number">${shown(value)}</strong><small>${escapeText(title)}</small></div>`).join("")}</div>`;
+    `<div${Number(value) === 0 ? ' class="is-zero"' : ''}><strong class="eyed-number">${shown(value)}</strong><small>${escapeText(title)}</small></div>`).join("")}</div>`;
 }
 
 function qualityPanel(quality) {
@@ -789,7 +823,7 @@ function renderContent(force = false) {
   const renderer = {
     user: () => userPanel(app.data.selected),
     analysis: () => analysisPanel(app.data.selected, extra.analysis),
-    service: () => servicePanel(extra.service),
+    service: () => isFeedbackDesk() ? staffFeedbackDesk(extra.service?.feedback) : servicePanel(extra.service),
     quality: () => qualityPanel(extra.quality),
     engineering: () => engineeringPanel(extra.engineering, extra.quality),
   }[view];
@@ -800,6 +834,7 @@ function renderContent(force = false) {
     content.innerHTML = html;
     app.rendered = html;
   }
+  if (isFeedbackDesk()) filterStaffFeedback();
   cancelAnimationFrame(app.draw);
   app.draw = requestAnimationFrame(saveChart);
 }
@@ -860,7 +895,7 @@ async function refresh({ force = false, details = true, authenticating = false }
       applyRoute();
       app.batteryId = app.route.battery;
     }
-    if (authenticating) {
+    if (authenticating || document.documentElement.dataset.accountArea) {
       app.staffLocked = false;
       document.body.removeAttribute("data-staff-locked");
       byId("staff-access").hidden = true;
@@ -966,7 +1001,11 @@ async function refreshDetails(force = false) {
   const generation = ++app.detailGeneration;
   try {
     let values;
-    if (view === "service") values = { service: await request("/tickets?scope=all") };
+    if (view === "service") {
+      const service = await request("/tickets?scope=all");
+      if (app.session.can_control_replay) service.feedback = await request("/feedback");
+      values = {service};
+    }
     else if (view === "quality") values = { quality: await request("/quality") };
     else {
       const [engineering, quality] = await Promise.all([request("/improvements"), request("/quality")]);
@@ -1045,7 +1084,11 @@ function navigate() {
   app.rendered = "";
   renderChrome();
   renderContent(true);
-  if (previous !== app.route.view) window.scrollTo(0, 0);
+  if (previous !== app.route.view) {
+    window.scrollTo(0, 0);
+    // 视图切换后把焦点移到标题，读屏软件才能播报「已进入 X 视图」。
+    byId("view-title")?.focus();
+  }
   void refresh({ force: true });
 }
 
@@ -1058,6 +1101,7 @@ function setSearch(selection) {
 
 async function requestTicket(button) {
   button.disabled = true;
+  window.ui?.busy?.(button, true);
   try {
     const result = await request(`/events/${apiPath(button.dataset.event)}/request`, { method: "POST", body: {} });
     const ticket = result.ticket?.id ?? result.id ?? result.ticket_id;
@@ -1069,6 +1113,7 @@ async function requestTicket(button) {
     void refresh();
   } finally {
     if (button.isConnected) button.disabled = false;
+    window.ui?.busy?.(button, false);
   }
 }
 
@@ -1114,19 +1159,27 @@ async function compare(button) {
     button.disabled = false;
     return;
   }
-  button.textContent = "正在复验…";
+  window.ui?.busy?.(button, true);
+  const fields = [...form.elements].filter(field => !field.disabled);
+  fields.forEach(field => { field.disabled = true; });
   try {
     const id = button.dataset.id;
-    await request(`/improvements/${apiPath(id)}/compare`, { method: "POST", body: {}, timeout: 30000 });
-    await refresh({ force: true });
+    const updated = await request(`/improvements/${apiPath(id)}/compare`, { method: "POST", body: {}, timeout: 30000 });
+    const records = app.extras.engineering?.improvements;
+    const record = records?.find(item => equalId(item.id, id));
+    if (record) {
+      record.comparison = updated.comparison;
+      renderContent();
+    }
     showToast("仿真复验结果已更新");
   } catch (error) {
     showToast(error.message, true);
   } finally {
+    fields.forEach(field => { field.disabled = false; });
     if (button.isConnected) {
-      button.textContent = "运行仿真复验";
       button.disabled = false;
     }
+    window.ui?.busy?.(button, false);
   }
 }
 
@@ -1153,16 +1206,22 @@ content.addEventListener("submit", async (event) => {
   if (form.dataset.submitting) return;
   form.dataset.submitting = "true";
   const buttons = [...form.querySelectorAll("button")];
+  const submitter = event.submitter || buttons.find((button) => button.type === "submit") || buttons[0];
+  const focused = document.activeElement;
   const message = form.querySelector(".form-message");
   const values = Object.fromEntries([...new FormData(form)].map(([key, value]) => [key, value.trim()]));
   buttons.forEach((button) => { button.disabled = true; });
+  window.ui?.busy?.(submitter, true);
   message.hidden = true;
   try {
     for (const [key, value] of Object.entries(values)) {
       if (!value && form.elements.namedItem(key)?.required) throw new Error("请填写所有必填项。");
     }
     if (form.dataset.form === "ticket") await submitTicket(form, values);
-    else await submitImprovement(form, values);
+    else if (form.dataset.form === "feedback-reply") {
+      await request(`/feedback/${apiPath(form.dataset.id)}/reply`, {method:"POST",body:values});
+      await refresh({force:true});
+    } else await submitImprovement(form, values);
     delete form.dataset.dirty;
   } catch (error) {
     message.textContent = error.message;
@@ -1178,6 +1237,9 @@ content.addEventListener("submit", async (event) => {
   } finally {
     delete form.dataset.submitting;
     buttons.forEach((button) => { button.disabled = false; });
+    window.ui?.busy?.(submitter, false);
+    // 提交期间按钮被禁用会让焦点掉到 body，这里恢复到原控件。
+    if (focused && focused.isConnected && focused !== document.activeElement) focused.focus();
   }
 });
 
@@ -1230,7 +1292,8 @@ byId("staff-form").addEventListener("submit", async event => {
   try { await refresh({ force: true, authenticating: true }); }
   finally { button.disabled = false; }
 });
-byId("staff-logout").addEventListener("click", () => {
+byId("staff-logout").addEventListener("click", async () => {
+  if (document.documentElement.dataset.accountArea && !(await fetch("/api/logout/staff", {method:"POST"})).ok) return;
   lockStaff();
 });
 window.addEventListener("hashchange", navigate);
@@ -1243,7 +1306,13 @@ window.addEventListener("resize", () => {
   cancelAnimationFrame(app.draw);
   app.draw = requestAnimationFrame(saveChart);
 });
+// 主题切换后重绘画布：canvas 取色不走 CSS，需主动重绘。
+window.addEventListener("dianan:themechange", () => {
+  cancelAnimationFrame(app.draw);
+  app.draw = requestAnimationFrame(saveChart);
+});
 
+bindStaffBoard();
 app.route = parseRoute();
 void refresh();
 window.addEventListener("battery:model-changed", () => {

@@ -4,6 +4,8 @@
 
 ## 本地启动
 
+平台使用账号和密码。运行 `.\.venv\Scripts\python.exe -m battery_demo` 后打开[平台首页](http://127.0.0.1:8787/platform)。从「员工工作台」登录 analyst、dispatch、north、east、quality 或 engineering，从「车主服务」登录 owner-a 或 owner-b。首次启动为每个账号生成独立随机密码，见本机 `var/login/首次登录.txt`（使用自定义库时默认在库旁 login 目录，可用 BATTERY_ACCOUNT_DIR 指定）。密码验证使用加盐哈希，登录后使用 8 小时 HttpOnly 会话，退出立即撤销。平台拒绝 Bearer 请求。
+
 在项目目录中使用 Python 3.12 单进程启动。
 
 ~~~powershell
@@ -13,6 +15,18 @@ py -3.12 -m venv .venv
 ~~~
 
 根路径 `/` 打开[综合演示](http://127.0.0.1:8787/)。按身份验收工单时，请按下文启用工单凭据，从[车主网页](http://127.0.0.1:8787/owner)和[员工后台](http://127.0.0.1:8787/console)分别登录。接口文档位于 `/api/docs`。SQLite 默认保存在 `var/battery-demo.sqlite3`。可通过 `BATTERY_DB` 指定数据库路径，或用 `--port` 选择其他端口。新建回放保留已提交的窗口、风险记录与工单，接口可用 `replay_id` 查询历史回放。
+
+## 车主车辆与问题反馈
+
+车主在 /owner 的“我的车辆”中选择本人绑定车辆，查看规则提醒、真实回放窗口与模拟骑行估算。首页根据六次模拟标准容量测试展示容量健康度与预计剩余寿命。展开“查看健康度与剩余寿命预测依据”可核对六次容量、趋势、日均等效满循环、温度与模拟校准区间。缺少有效历史或模型时显示空值。模型按独立电池划分训练、校准和测试集，使用 requirements-ml.txt 环境执行 `python tools/train_owner_aging.py` 可复训，指标见 [留出验证](docs/课程报告/机器学习/容量健康与寿命/留出验证.json)。点击“提交问题反馈”，可选择问题类型、紧急程度并填写描述和选填联系方式。反馈附带提交时的车辆状态快照，保存到本机数据库。售后调度在 /console 回复后，车主在“我的反馈”查看。告警申请核查继续使用原工单接口。
+
+## 车主充电风险与骑行续航
+
+在 /owner 登录绑定电池账号，可查看当前回放电量、最高温度、采样时间和未来 120 秒充电风险。缺少三个有效充电窗时显示数据不足，首次红警出现后停止首次事件预测。
+
+“开始模拟骑行”以该电池当前回放电量初始化独立放电行程，演示容量为 480 Wh。选择城市平路、上坡或轻载，每次推进最多 5 分钟。最近五个一分钟采样的电能与路程用于估算剩余分钟数、公里数、目的地可达性及未来 30 分钟电量。范围来自近期单位里程耗电的最小、最大观测值。车主写入仅限本人绑定电池，接口会核对行程标识和版本，避免重复推进。
+
+首个有效估算冻结在行程记录中。提前结束时比较同一时点的实际与预计电量；模拟电量耗尽时还可核对完整剩余里程误差。最近五次行程随账号绑定电池展示，数据保存在本机 SQLite。
 
 ## 三分钟演示
 
@@ -25,7 +39,7 @@ py -3.12 -m venv .venv
 
 ## 车主网页申请与员工后台办理
 
-在项目根目录运行以下命令。按提示为员工和 A01 车主分别设置凭据。
+在项目根目录运行以下命令。使用首次启动生成的员工与车主账号。
 
 ~~~powershell
 .\.venv\Scripts\python.exe -m battery_demo --tickets
@@ -49,7 +63,7 @@ py -3.12 -m venv .venv
 
 车主首页分别展示遥测提醒和工单进度。可额外核对第 5 窗黄警在工单结案后是否仍然保留，以及第 6 窗升红后是否重开原单。
 
-无人值守启动可配置 `BATTERY_STAFF_TOKEN` 及 `BATTERY_OWNER_BINDINGS`。后者是 JSON 账户列表，每项包含独立的 `token` 和绑定电池号数组 `batteries`。单个演示账户可用 `--tickets --owner-batteries A01 A02` 设置多块电池。启用工单身份验证的数据库会记住保护状态，重启时请重新提供原配置。若同时验收预测功能，加上 `--analyst` 配置分析岗凭据。
+
 
 ### 安卓 APK 兼容方式
 
@@ -70,7 +84,7 @@ APK 支持 Android 7.0 及以上。完成转发后，在 App 登录页填写 `ht
 .\.venv\Scripts\python.exe -m battery_demo --staff-roles
 ~~~
 
-按终端提示设置六份员工凭据和两份车主凭据。分别给分析岗、售后调度、城北站、城东站、质量岗、研发岗以及 A01、B01 车主使用，每份凭据都应不同。凭据只用于本次进程，重新启动时重新提供。测试在一个模拟组织内进行。上述命令默认使用独立的 `var/battery-role-demo.sqlite3`。如显式将 `BATTERY_DB` 指向已有数据库，该库会记住岗位模式，以后重启也需要提供岗位配置。
+用各岗位账号分别登录。默认业务数据库为 `var/battery-role-demo.sqlite3`。
 
 | 登录身份 | 可在后台核对的业务 |
 | --- | --- |
@@ -84,9 +98,9 @@ APK 支持 Android 7.0 及以上。完成转发后，在 App 登录页填写 `ht
 
 **同号工单核对。** 售后调度用默认 40 包场景停在第 5 窗。A01 车主在车主网页申请核查，记下工单号。调度推进至第 6 窗，确认 A01 由黄转红，沿用第 5 窗的工单。调度把该单派给城北站。用两个独立浏览器窗口分别登录城北站、城东站，城北站能看到该单并办理，城东站的队列里没有这张单。城北站结案后，A01 车主在原单看到公开进度，B01 车主的工单列表中没有这张单。
 
-**接口交接。** 员工调用 `GET /api/battery/session` 可核对当前岗位、网点、可访问模块与操作权限。队列使用 `GET /api/battery/tickets?scope=all`，办理使用 `POST /api/battery/tickets/{id}/action`，网点可读取本单关联的 `/api/battery/events/{id}` 和 `/api/battery/events/{id}/explain`。车主使用 `GET /api/owner/overview`、`POST /api/owner/events/{id}/request`、`GET /api/owner/tickets/{id}`。请求用 `Authorization: Bearer <本人的凭据>`。缺少有效凭据返回 401，岗位无权返回 403，网点范围外的工单与不存在的工单均返回 404。
+**接口交接。** 员工调用 `GET /api/battery/session` 可核对当前岗位、网点、可访问模块与操作权限。队列使用 `GET /api/battery/tickets?scope=all`，办理使用 `POST /api/battery/tickets/{id}/action`，网点可读取本单关联的 `/api/battery/events/{id}` 和 `/api/battery/events/{id}/explain`。车主使用 `GET /api/owner/overview`、`POST /api/owner/events/{id}/request`、`GET /api/owner/tickets/{id}`。浏览器使用登录会话发起请求。缺少有效凭据返回 401，岗位无权返回 403，网点范围外的工单与不存在的工单均返回 404。
 
-无人值守联调可通过 `BATTERY_STAFF_ACCOUNTS` 和 `BATTERY_OWNER_BINDINGS` 传入 JSON 账号列表。员工账号包含 `token`、`role`，其中 `role` 取 `analysis`、`service`、`quality`、`engineering`。`service` 账号省略 `site` 表示售后调度，指定 `north`、`east` 或 `south` 表示对应网点。车主账号使用 `token` 和 `batteries`。两类账号均在服务端配置。共用员工凭据的 `--tickets` 用于原单机演示，岗位预审使用 `--staff-roles`。
+
 
 岗位权限及同号办理的接口回归可用 `.\.venv\Scripts\python.exe -B -m pytest tests/test_staff_roles.py -q` 复跑。上述车主网页断网验收使用独立的回放和工单号，每次联调请记录本次观察值。
 
@@ -110,7 +124,7 @@ APK 支持 Android 7.0 及以上。完成转发后，在 App 登录页填写 `ht
 
 独立验收时，调度通过 `POST /api/battery/replays` 传入 `{"scenario":"fleet","seed":2149731463}` 新建回放。在同一电池、同一时点，Chrome 实测读数为 **99.7178%、0.982502、99.6532%**。8 个新根种子的 1,788 个可评窗口中，接口返回的三个模型分别命中 93、91、96 个正窗，误报均为 0，与冻结的离线结果一致。缺窗、红警后停评、车主及其他岗位的权限可运行 `python -m pytest tests/test_prediction.py tests/test_staff_roles.py -q` 复查。[分析岗界面实测截图](outputs/验收/分析岗三模型/A01-120秒.png) · [线性回归函数与离线验证](docs/课程报告/机器学习/预测模型/线性回归函数与验证.md)
 
-预测仅供分析岗内部核查。车主页面与通用状态响应均不含预测结果。`GET /api/battery/prediction` 使用分析岗 Bearer 凭据，必填 `replay_id` 和 `battery_id`，可选 `window_index` 为从 0 起算的已提交窗口号，省略时取最新已提交窗口。返回的 `models` 数组逐一给出模型 ID、读数类型（`output_kind`）、状态、评分、阈值和复核判断。顶层 `status`、`score`、`threshold` 与 `flagged` 延续逻辑回归基线的含义。某个模型文件不可用时，该模型单独标记，其余模型仍可评分。
+三模型原始评分仅供分析岗核查。车主摘要根据逻辑回归给出充电风险提示与窗口依据。`GET /api/battery/prediction` 使用分析岗登录会话，必填 `replay_id` 和 `battery_id`，可选 `window_index` 为从 0 起算的已提交窗口号，省略时取最新已提交窗口。返回的 `models` 数组逐一给出模型 ID、读数类型（`output_kind`）、状态、评分、阈值和复核判断。顶层 `status`、`score`、`threshold` 与 `flagged` 延续逻辑回归基线的含义。某个模型文件不可用时，该模型单独标记，其余模型仍可评分。
 
 三个模型仅在同一电池的三个相邻充电窗口均有效、每窗至少 24 个有效采样时评分。窗口不足或遥测缺失时面板显示“数据不足”。线上推理使用随库冻结的参数和 Python 标准库。
 
@@ -133,6 +147,13 @@ APK 支持 Android 7.0 及以上。完成转发后，在 App 登录页填写 `ht
 
 也支持用环境变量 BATTERY_MODEL_URL、BATTERY_MODEL_PROTOCOL（webhook 或 chat_completions）、BATTERY_MODEL_NAME 和 BATTERY_MODEL_TOKEN 配置启动默认值。演示默认使用本地解释、模拟通知和模拟网点。先确认实际供应商协议，再用「测试连接」联调。
 
+## 界面主题与设计令牌
+
+- **单一令牌来源**。所有页面的配色、圆角、字体、字距只从 `battery_demo/static/tokens.css` 取值；其余 CSS 不得出现裸 hex，也不得声明 `:root` 自定义属性。`tests/test_ui_tokens.py` 会静态校验这条约定，防止配色再次分裂成多套。
+- **深浅色模式**。平台首页、账号登录、员工后台、车主端四个页面右上角都有主题按钮，点击在「跟随系统 → 浅色 → 深色」之间循环，选择保存在浏览器本地并同步 `<meta name="theme-color">`。地址栏加 `?theme=light` 或 `?theme=dark` 可临时覆盖，便于验收截图。
+- **共享组件**。`static/ui.css` 与 `static/ui.js` 提供主题按钮、轻提示（toast）和按钮忙碌态；员工后台与车主端共用同一套提示，错误提示会停留到手动关闭。
+- **Android 壳**。`android/` 下的原生车主端使用与网页令牌同源的亮/暗两套配色，随系统深浅色模式切换（系统栏颜色在运行时设置，窗口背景使用 `values-night` 资源）。
+
 ## 验证
 
 ~~~powershell
@@ -141,3 +162,9 @@ APK 支持 Android 7.0 及以上。完成转发后，在 App 登录页填写 `ht
 ~~~
 
 测试覆盖规则的连续窗口、样本覆盖、可复现性、故障分片回滚、重启续跑、工单幂等、批次口径、改进回放、两个模型协议和断网回退。测试使用独立临时数据库。演示规则版本及校准边距在 battery_demo/rule_profiles.json。
+
+### 员工监测工作台
+
+在 `/console` 登录分析岗后，可在左栏按电池、批次、型号或风险筛选资产。中栏展示所选电池的窗口温升斜率、单体电压、容量健康度和剩余寿命，并列出当前回放的批次统计。右栏给出规则判级、未来 120 秒的影子预测及输入窗口，可导出所选电池的回放证据 JSON。遥测来自本地仿真；寿命以仿真容量降至额定值的 80% 为终点。
+
+调度岗通过顶栏「反馈中心」按类别、状态或文本查找车主反馈，对照提交时的风险快照并回复。回复可在对应车主的反馈记录中查看。
