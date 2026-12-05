@@ -90,5 +90,47 @@
     "anchor_within_horizon": true,
     "label": "positive",
     "note": "只证明窗口与锚点的位置关系，不代表模型能在黄警前触发。"
-  }
+  },
+  "offline_evaluation": [
+    {
+      "seed": 20261204,
+      "rule_version": "battery-rules-v1",
+      "expected": 6,
+      "detected": 6,
+      "missed": 0,
+      "false_alarms": 0,
+      "mean_delay_seconds": 90,
+      "mean_lead_seconds": 75
+    },
+    {
+      "seed": 20261204,
+      "rule_version": "battery-rules-v2-candidate",
+      "expected": 6,
+      "detected": 6,
+      "missed": 0,
+      "false_alarms": 0,
+      "mean_delay_seconds": 90,
+      "mean_lead_seconds": 75
+    },
+    {
+      "seed": 20280131,
+      "rule_version": "battery-rules-v1",
+      "expected": 6,
+      "detected": 6,
+      "missed": 0,
+      "false_alarms": 0,
+      "mean_delay_seconds": 90,
+      "mean_lead_seconds": 75
+    },
+    {
+      "seed": 20280131,
+      "rule_version": "battery-rules-v2-candidate",
+      "expected": 6,
+      "detected": 6,
+      "missed": 0,
+      "false_alarms": 0,
+      "mean_delay_seconds": 90,
+      "mean_lead_seconds": 75
+    }
+  ]
 }

@@ -1,11 +1,11 @@
 {
   "schema_version": "battery.samples.v1",
-  "generated_at": "2026-12-05T03:44:58+00:00",
+  "generated_at": "2026-12-05T06:04:32+00:00",
   "source": "simulation",
   "source_label": "模拟数据。真实阈值、BMS 数据与售后系统需另行标定与授权。",
   "generator": {
     "repository": "https://github.com/Zhu-ShuH/yadea-battery-safety",
-    "commit": "88a644bf1292e619e3e5e7851a060179182f6f0a",
+    "commit": "388382dbfff4c660a418f915319c472ac04fcfca",
     "commit_dirty": false,
     "module": "battery_demo.engine",
     "exporter": "battery_demo.sample_export",
@@ -37,28 +37,16 @@
   },
   "a01_timeline": [
     {
-      "sim_seconds": 90,
-      "record": "anomaly_injection_onset",
-      "visibility": "offline_only"
-    },
-    {
       "sim_seconds": 150,
       "record": "window_5_end_yellow",
-      "visibility": "online",
       "slope_c_per_min": 2.038,
       "spread_mv": 33.75
     },
     {
       "sim_seconds": 180,
       "record": "window_6_end_red",
-      "visibility": "online",
       "slope_c_per_min": 3.318,
       "spread_mv": 47.45
-    },
-    {
-      "sim_seconds": 225,
-      "record": "simulated_severe_node",
-      "visibility": "offline_only"
     }
   ],
   "expected": {
@@ -94,51 +82,23 @@
       "first_red_window_no": 6,
       "insufficient_window_nos": [
         8
+      ],
+      "risk_by_window": [
+        "normal",
+        "normal",
+        "normal",
+        "normal",
+        "yellow",
+        "red",
+        "red",
+        "red",
+        "red",
+        "red",
+        "red",
+        "red"
       ]
     }
   },
-  "evaluation": [
-    {
-      "seed": 20261204,
-      "rule_version": "battery-rules-v1",
-      "expected": 6,
-      "detected": 6,
-      "missed": 0,
-      "false_alarms": 0,
-      "mean_delay_seconds": 90,
-      "mean_lead_seconds": 75
-    },
-    {
-      "seed": 20261204,
-      "rule_version": "battery-rules-v2-candidate",
-      "expected": 6,
-      "detected": 6,
-      "missed": 0,
-      "false_alarms": 0,
-      "mean_delay_seconds": 90,
-      "mean_lead_seconds": 75
-    },
-    {
-      "seed": 20280131,
-      "rule_version": "battery-rules-v1",
-      "expected": 6,
-      "detected": 6,
-      "missed": 0,
-      "false_alarms": 0,
-      "mean_delay_seconds": 90,
-      "mean_lead_seconds": 75
-    },
-    {
-      "seed": 20280131,
-      "rule_version": "battery-rules-v2-candidate",
-      "expected": 6,
-      "detected": 6,
-      "missed": 0,
-      "false_alarms": 0,
-      "mean_delay_seconds": 90,
-      "mean_lead_seconds": 75
-    }
-  ],
   "files": [
     {
       "path": "data/samples/frames_anomaly_a01_seed20261204.csv",
@@ -163,32 +123,32 @@
     {
       "path": "data/samples/windows_anomaly_a01_seed20261204.csv",
       "rows": 12,
-      "sha256": "3e39310f06db1cd91b9759466a7b8a1d236bc1b0c34effa29f0aead33faad052"
+      "sha256": "dfbafb4f96a09fa8568613baffeeb607ad33b65e5d7f357f9cc078cf0ef6cf98"
     },
     {
       "path": "data/samples/windows_normal_a01_seed20261204.csv",
       "rows": 12,
-      "sha256": "f19dfd6af017ada0bf243e54a7c54f31168a912cd9234719946ece9ce7b271a3"
+      "sha256": "e51db977511804658987b5b81d8fce988d43099fcccd004bc2dc0f5e2c469e46"
     },
     {
       "path": "data/samples/windows_gap_a01_seed20261204.csv",
       "rows": 12,
-      "sha256": "7a9335c15994e6fa3e1216e58841d3052185195fca4f3dbcaa443c3e9273713c"
+      "sha256": "d2a9568d9184180897f3823b3151ac8ecb131c44de22eb554ed6315ebb1861fa"
     },
     {
       "path": "data/samples/windows_spike_a01_seed20261204.csv",
       "rows": 12,
-      "sha256": "1f99bc80c149125059e3b0254ea21c56b8133841588fb7fee5d7fa0a6b6f998d"
+      "sha256": "45f5f1a8bf9946212b769a30dfdaba589f3a47ec8b119faf2fd2d63f32f8dfab"
     },
     {
       "path": "data/samples/fleet_summary_seed20261204.csv",
       "rows": 40,
-      "sha256": "1d380e23823b17a8683226a3617c7ad41ce92011d31364d4fad07444cff7a6c3"
+      "sha256": "63498380716c68d8c6ba503e37ffff3f7724e32cd9e1e09f8bb575a6d6aea276"
     },
     {
       "path": "data/samples/truth_labels_seed20261204.json",
       "rows": null,
-      "sha256": "5ec3a20f0937849041a0aad2f7a2bab864934d7efc0267b960ad7b85a68ba466"
+      "sha256": "8d6efdb2554d2948280f46113e91b0f075b54fc5a0adddfb2075b0a491d79f04"
     }
   ]
 }
