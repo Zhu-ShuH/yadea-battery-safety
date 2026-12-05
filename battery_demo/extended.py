@@ -75,6 +75,14 @@ CROSS_COMBOS = (
 TUNING_SEED_BASE = 70000001
 HOLDOUT_SEED_BASE = 80000001
 HOLDOUT_PER_FAMILY = 6
+# The structural families carry no thermal fault, so a blind test over them alone
+# could never produce a positive 120 s label. These fault-bearing families get
+# their own holdout slice with the same "never used for tuning" guarantee.
+FAULT_HOLDOUT_FAMILIES = ("oat", "cross")
+FAULT_HOLDOUT_SEED_BASE = HOLDOUT_SEED_BASE + 5 * HOLDOUT_PER_FAMILY
+FAULT_HOLDOUT_PER_FAMILY = HOLDOUT_PER_FAMILY
+HOLDOUT_TOTAL = 5 * HOLDOUT_PER_FAMILY + len(FAULT_HOLDOUT_FAMILIES) * FAULT_HOLDOUT_PER_FAMILY
+TOTAL_RUNS = 26 + 5 * (1 + HOLDOUT_PER_FAMILY) + len(FAULT_HOLDOUT_FAMILIES) * FAULT_HOLDOUT_PER_FAMILY
 SEED_MIN, SEED_MAX = 0, 2 ** 32 - 1
 
 # Root seeds already consumed by teammate 3's prediction baseline (see
@@ -539,11 +547,18 @@ def scenario_rows() -> list[dict]:
                 "overrides": {}, "seed": HOLDOUT_SEED_BASE + index * HOLDOUT_PER_FAMILY + hold,
                 "holdout": True,
             })
+    for index, family in enumerate(FAULT_HOLDOUT_FAMILIES):
+        for hold in range(FAULT_HOLDOUT_PER_FAMILY):
+            rows.append({
+                "scenario_id": f"{family}-hold{hold + 1}", "family": family,
+                "overrides": {}, "seed": FAULT_HOLDOUT_SEED_BASE + index * FAULT_HOLDOUT_PER_FAMILY + hold,
+                "holdout": True,
+            })
     used = {row["seed"] for row in rows}
     if used & RESERVED_ROOT_SEEDS:
         raise ValueError(f"扩展仿真种子与预测基线根种子冲突: {sorted(used & RESERVED_ROOT_SEEDS)}")
-    if len(rows) != 61 or len(used) != 61:
-        raise ValueError("扩展仿真场景表应为 61 个互不重复的运行")
+    if len(rows) != TOTAL_RUNS or len(used) != TOTAL_RUNS:
+        raise ValueError(f"扩展仿真场景表应为 {TOTAL_RUNS} 个互不重复的运行")
     return rows
 
 
@@ -640,10 +655,10 @@ SMOKE_SCENARIOS = (
 
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description="扩展仿真：场景扰动矩阵的导出与校验")
-    parser.add_argument("--list", action="store_true", help="列出全部 61 个场景运行")
+    parser.add_argument("--list", action="store_true", help="列出全部 73 个场景运行")
     parser.add_argument("--export", metavar="SCENARIO_ID", help="导出一个场景运行")
     parser.add_argument("--smoke", action="store_true", help="导出首批冒烟子集（8 个运行）")
-    parser.add_argument("--all", action="store_true", help="导出全部 61 个运行")
+    parser.add_argument("--all", action="store_true", help="导出全部 73 个运行")
     parser.add_argument("--check", metavar="DIRECTORY", help="校验一个已导出的场景目录")
     parser.add_argument("--out", default="data/extended", help="输出根目录（默认 data/extended）")
     arguments = parser.parse_args(argv)

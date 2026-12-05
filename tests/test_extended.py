@@ -20,19 +20,21 @@ def _run(scenario_id):
     return ext.score_run(scenario_id, row["family"], profile, row["seed"])
 
 
-def test_scenario_table_has_61_runs_with_the_documented_seed_accounts():
+def test_scenario_table_has_73_runs_with_the_documented_seed_accounts():
     rows = ext.scenario_rows()
-    assert len(rows) == 61
+    assert len(rows) == ext.TOTAL_RUNS == 73
     holdout = [row for row in rows if row["holdout"]]
-    assert len(holdout) == 30
+    assert len(holdout) == ext.HOLDOUT_TOTAL == 42
     assert {row["seed"] for row in holdout} == {
         ext.HOLDOUT_SEED_BASE + index
-        for index in range(30)
+        for index in range(ext.HOLDOUT_TOTAL)
     }
+    fault_holdout = {row["scenario_id"] for row in holdout if row["family"] in ext.FAULT_HOLDOUT_FAMILIES}
+    assert fault_holdout == {f"{family}-hold{n}" for family in ext.FAULT_HOLDOUT_FAMILIES for n in range(1, 7)}
     tuning = [row for row in rows if not row["holdout"]]
     assert all(ext.TUNING_SEED_BASE <= row["seed"] < ext.TUNING_SEED_BASE + 96 for row in tuning)
     seeds = [row["seed"] for row in rows]
-    assert len(set(seeds)) == 61
+    assert len(set(seeds)) == ext.TOTAL_RUNS
     assert not set(seeds) & ext.RESERVED_ROOT_SEEDS
 
 
@@ -158,5 +160,5 @@ def test_exported_holdout_run_is_flagged_in_the_registry(tmp_path):
     ext._append_registry(tmp_path, result["registry_line"])
     entry = json.loads((tmp_path / "registry.jsonl").read_text(encoding="utf-8").splitlines()[0])
     assert entry["holdout"] is True
-    assert ext.HOLDOUT_SEED_BASE <= entry["seed"] < ext.HOLDOUT_SEED_BASE + 30
+    assert ext.HOLDOUT_SEED_BASE <= entry["seed"] < ext.HOLDOUT_SEED_BASE + ext.HOLDOUT_TOTAL
     assert ext.check_directory(result["directory"]) == []
