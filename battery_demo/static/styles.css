@@ -170,10 +170,9 @@ progress::-moz-progress-bar { background: var(--green-bright); border-radius: 4p
 .prediction-note:last-child { margin-bottom: 0; }
 .prediction-message:empty { display: none; }
 .prediction-message strong { color: var(--ink); }
-.prediction-reading { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
-.prediction-reading > div { display: flex; gap: 10px; align-items: baseline; }
-.prediction-reading span:first-child { font-size: 13px; }
-.prediction-reading strong { font: 700 26px/1.15 var(--mono); color: var(--ink); }
+.prediction-model-id { display: block; margin-top: 3px; font: 12px/1.4 var(--mono); color: var(--muted); }
+.prediction-evidence-title { margin: 16px 0 6px; font-size: 14px; }
+.prediction-body td { font-variant-numeric: tabular-nums; }
 .prediction-retry { margin-top: 8px; }
 .prediction-panel .scroll-table :is(th, td) { white-space: nowrap; }
 .user-grid { display: grid; grid-template-columns: minmax(0, 2.05fr) minmax(220px, .95fr); gap: 15px; align-items: start; }

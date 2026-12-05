@@ -209,7 +209,7 @@ def create_app(database=None, *, transport=None, auto_tick=True):
         request: Request, replay_id: str, battery_id: str,
         window_index: Annotated[int | None, Query(ge=0, description="零基已提交窗口号，默认取最新窗口")] = None,
     ):
-        """从同一模拟回放的三个连续充电窗估计未来 120 秒的严重事件概率。"""
+        """分析岗用三个连续充电窗查看未来 120 秒首次严重事件的模型概率与线性分数。"""
         result = get_store(request).prediction(replay_id, battery_id, as_of_window=window_index)
         return JSONResponse(result, headers=PRIVATE)
 

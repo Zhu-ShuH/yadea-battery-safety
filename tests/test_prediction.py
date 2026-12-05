@@ -17,6 +17,7 @@ PREDICTION = API + "/prediction"
 AUTH = {"Authorization": "Bearer test-analyst-only"}
 BASELINE = Path(__file__).resolve().parents[1] / "docs" / "课程报告" / "机器学习"
 FROZEN = BASELINE / "逻辑回归基线"
+MODEL_IDS = ["p1-logit-v2", "p1-ols-v1", "p1-gradient-v1"]
 
 
 @pytest.fixture
@@ -54,6 +55,11 @@ def assert_unscored(body, status="insufficient_data"):
     assert body["status"] == status
     assert body["score"] is None
     assert body["flagged"] is None
+    if status in ("insufficient_data", "outside_model_scope"):
+        assert [m["model_id"] for m in body["models"]] == MODEL_IDS
+        for model in body["models"]:
+            assert model["status"] == status
+            assert model["score"] is None and model["threshold"] is None and model["flagged"] is None
 
 
 def csv_rows(path):
@@ -139,6 +145,33 @@ def test_only_committed_consecutive_windows_from_same_pack_are_scored(client):
     assert client.get(PREDICTION, params={**future, "window_index": -1}, headers=AUTH).status_code == 422
 
 
+def test_three_online_models_match_scores_frozen_on_a_new_root(client):
+    run = replay(client, "fleet", 2149731463)
+    advance(client, run, 5)
+    # Offline predictions from the eight-root validation. The tree score at
+    # its inclusive threshold and OLS outputs on both sides of [0,1] matter.
+    cases = [
+        ("A01", 90,  [5.634692512387741e-05, 0.002877271571808444, 0.0001953963560144354]),
+        ("A01", 120, [0.9971782934356049, 0.9825020282859761, 0.9965317146779828]),
+        ("B01", 90,  [0.00015950473347310735, -0.011845737973304757, 0.0001953963560144354]),
+        ("B01", 150, [0.9980466570644291, 1.0400619752696452, 0.9965317146779828]),
+    ]
+    thresholds = [0.9875031491475961, 0.9426065800930337, 0.9965317146779828]
+    for battery, end, expected in cases:
+        body = predict(client, run, battery, end // 30 - 1)
+        assert [window["end_seq"] for window in body["windows"]] == [end - 60, end - 30, end]
+        models = body["models"]
+        assert [m["model_id"] for m in models] == MODEL_IDS
+        assert [m["output_kind"] for m in models] == ["probability", "linear_score", "probability"]
+        for model, score, threshold in zip(models, expected, thresholds, strict=True):
+            assert model["status"] == "available"
+            assert model["score"] == pytest.approx(score, abs=1e-12, rel=0)
+            assert model["threshold"] == threshold
+            assert model["flagged"] is (score >= threshold)
+        for key in ("model_id", "status", "score", "threshold", "flagged"):
+            assert body[key] == models[0][key]
+
+
 def test_first_event_predictions_match_all_held_out_replays(client):
     exported = csv_rows(FROZEN / "测试集预测.csv")
     runs = {}
@@ -183,7 +216,7 @@ def test_replay_gap_does_not_hide_red_alert_or_backfill_old_score(client):
     assert client.get(API + "/tickets", params={"replay_id": run}).json() == tickets
     # Verify that prediction-only fields do not leak into nested owner-state records.
     encoded = json.dumps(before)
-    for key in ("prediction", "score", "flagged", "model_id", "horizon_seconds"):
+    for key in ("prediction", "score", "flagged", "model_id", "models", "output_kind", "horizon_seconds"):
         assert f'"{key}":' not in encoded
     advance(client, run, 3)
     for idx in (7, 8, 9):
@@ -267,11 +300,36 @@ def test_unreadable_frozen_model_keeps_existing_risk_and_owner_flow(client, tmp_
     params = {"replay_id": run, "battery_id": "A01"}
     previous = client.get(API + "/state", params=params).json()["selected"]
     assert previous["severity"] == "red"
+    original = predict(client, run, window=4)
     corrupt = tmp_path / "corrupt-model.json"
     corrupt.write_text("{invalid", encoding="utf-8")
     monkeypatch.setattr(prediction, "MODEL_PATH", corrupt)
-    assert_unscored(predict(client, run, window=4), "model_unavailable")
+    failed = predict(client, run, window=4)
+    assert_unscored(failed, "model_unavailable")
+    assert failed["models"][0]["status"] == "model_unavailable"
+    assert failed["models"][0]["score"] is None
+    assert failed["models"][1:] == original["models"][1:]
     assert_unscored(predict(client, run), "outside_model_scope")
     assert client.get(API + "/state", params=params).json()["selected"] == previous
     response = client.post(API + f"/events/{previous['current_event_id']}/request", json={})
     assert response.status_code == 200 and response.json()["status"] == "pending"
+
+
+@pytest.mark.parametrize(("path_name", "failed_id"), [
+    ("LINEAR_MODEL_PATH", "p1-ols-v1"), ("TREE_MODEL_PATH", "p1-gradient-v1"),
+])
+def test_one_unavailable_candidate_preserves_other_model_scores(client, tmp_path, monkeypatch, path_name, failed_id):
+    from battery_demo import prediction
+
+    run = replay(client, "fleet", 2149731463)
+    advance(client, run, 4)
+    original = predict(client, run)
+    monkeypatch.setattr(prediction, path_name, tmp_path / "missing.json")
+    result = predict(client, run)
+    assert result["score"] == original["score"]
+    for previous, current in zip(original["models"], result["models"], strict=True):
+        if previous["model_id"] == failed_id:
+            assert current["model_id"] == failed_id and current["status"] == "model_unavailable"
+            assert current["score"] is None and current["threshold"] is None and current["flagged"] is None
+        else:
+            assert previous == current
