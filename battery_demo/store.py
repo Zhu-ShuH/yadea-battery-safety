@@ -1,10 +1,12 @@
 """Transactional storage, replay, risk events, and case workflow."""
 
+import hashlib
 import json
+import secrets
 import sqlite3
 import threading
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from uuid import uuid4
 
@@ -16,6 +18,10 @@ SITES = [
     {"id": "south", "label": "城南服务站（模拟）"},
 ]
 OUTCOMES = {"confirmed": "确认异常", "not_found": "未发现异常", "data_issue": "数据问题"}
+
+OWNER_ROLE = "owner"
+STAFF_ROLE = "staff"
+SESSION_TTL_SECONDS = 2 * 60 * 60  # 演示会话有效期 2 小时
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS settings (
@@ -77,6 +83,18 @@ CREATE TABLE IF NOT EXISTS improvements (
     hypothesis TEXT NOT NULL, owner TEXT NOT NULL, action TEXT NOT NULL,
     result TEXT NOT NULL, comparison TEXT NOT NULL DEFAULT '[]', created_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS users (
+    id TEXT PRIMARY KEY, username TEXT NOT NULL UNIQUE, role TEXT NOT NULL,
+    display_name TEXT NOT NULL, password_hash TEXT NOT NULL, created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS sessions (
+    token TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id),
+    created_at TEXT NOT NULL, expires_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS bindings (
+    user_id TEXT NOT NULL REFERENCES users(id), battery_id TEXT NOT NULL,
+    created_at TEXT NOT NULL, PRIMARY KEY (user_id, battery_id)
+);
 """
 
 
@@ -98,6 +116,26 @@ def new_id(prefix):
     return f"{prefix}-{uuid4().hex[:10].upper()}"
 
 
+def hash_password(password: str) -> str:
+    """Deterministic salted hash for the demo's built-in accounts.
+
+    竞赛演示不使用外部身份服务；密码仅用于本地演示账号，采用 PBKDF2 派生，
+    盐随机生成并与哈希一并保存。真实部署应替换为企业身份服务。
+    """
+    salt = secrets.token_hex(16)
+    digest = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt.encode("utf-8"), 120_000)
+    return f"{salt}${digest.hex()}"
+
+
+def verify_password(password: str, stored: str) -> bool:
+    try:
+        salt, expected = stored.split("$", 1)
+    except ValueError:
+        return False
+    digest = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt.encode("utf-8"), 120_000)
+    return secrets.compare_digest(digest.hex(), expected)
+
+
 class Store:
     def __init__(self, path, *, bootstrap=True):
         path = Path(path)
@@ -108,6 +146,7 @@ class Store:
         self.db.execute("PRAGMA foreign_keys = ON")
         self.db.execute("PRAGMA journal_mode = WAL")
         self.db.executescript(SCHEMA)
+        self._bootstrap_users()
         if bootstrap and not self.db.execute("SELECT 1 FROM replays LIMIT 1").fetchone():
             initial = self.create_replay("fleet", engine.DEFAULT_SEED)
             for _ in range(3):
@@ -116,6 +155,91 @@ class Store:
     def close(self):
         with self.lock:
             self.db.close()
+
+    # ---- 鉴权与会话（演示账号，真实部署换企业身份服务） ----
+
+    def _bootstrap_users(self):
+        """首次建库时写入演示账号：车主 owner01/owner02，员工 staff01。"""
+        with self.lock, self.db:
+            if self.db.execute("SELECT 1 FROM users LIMIT 1").fetchone():
+                return
+            demo_users = [
+                ("owner01", OWNER_ROLE, "车主甲", "yadea-owner-01"),
+                ("owner02", OWNER_ROLE, "车主乙", "yadea-owner-02"),
+                ("staff01", STAFF_ROLE, "售后专员", "yadea-staff-01"),
+            ]
+            now_ = now()
+            self.db.executemany(
+                "INSERT INTO users(id,username,role,display_name,password_hash,created_at) VALUES (?,?,?,?,?,?)",
+                [(new_id("US"), u, r, d, hash_password(p), now_) for u, r, d, p in demo_users],
+            )
+
+    def _demo_password(self, username):
+        """演示账号默认密码（便于验收演示，真实部署不采用）。"""
+        return {"owner01": "yadea-owner-01", "owner02": "yadea-owner-02", "staff01": "yadea-staff-01"}.get(username)
+
+    def login(self, username, password):
+        with self.lock, self.db:
+            row = self.db.execute("SELECT * FROM users WHERE username=?", (username,)).fetchone()
+            if row is None or not verify_password(password, row["password_hash"]):
+                raise StoreError(401, "用户名或密码错误")
+            token = secrets.token_urlsafe(32)
+            expires = datetime.now(timezone.utc) + timedelta(seconds=SESSION_TTL_SECONDS)
+            self.db.execute(
+                "INSERT INTO sessions(token,user_id,created_at,expires_at) VALUES (?,?,?,?)",
+                (token, row["id"], now(), expires.isoformat(timespec="seconds")),
+            )
+            return {
+                "token": token,
+                "user": {"id": row["id"], "username": row["username"], "role": row["role"],
+                         "display_name": row["display_name"]},
+            }
+
+    def logout(self, token):
+        with self.lock, self.db:
+            self.db.execute("DELETE FROM sessions WHERE token=?", (token,))
+
+    def _session_user(self, token):
+        """校验会话，返回用户行；无会话或已过期抛出 401。"""
+        with self.lock:
+            row = self.db.execute(
+                """SELECT u.*, s.expires_at FROM sessions s JOIN users u ON u.id=s.user_id
+                   WHERE s.token=?""", (token,),
+            ).fetchone()
+            if row is None:
+                raise StoreError(401, "未登录或会话已失效")
+            if row["expires_at"] < datetime.now(timezone.utc).isoformat(timespec="seconds"):
+                self.db.execute("DELETE FROM sessions WHERE token=?", (token,))
+                raise StoreError(401, "会话已过期，请重新登录")
+            return dict(row)
+
+    def bind_device(self, user_id, battery_id, replay_id=None):
+        """车主绑定设备：验证电池存在于指定回放，再写入绑定关系。"""
+        with self.lock, self.db:
+            if not self.db.execute(
+                "SELECT 1 FROM packs WHERE battery_id=? AND (? IS NULL OR replay_id=?)",
+                (battery_id, replay_id, replay_id),
+            ).fetchone():
+                raise StoreError(404, "未找到该电池")
+            self.db.execute(
+                "INSERT OR IGNORE INTO bindings(user_id,battery_id,created_at) VALUES (?,?,?)",
+                (user_id, battery_id, now()),
+            )
+
+    def list_bindings(self, user_id):
+        with self.lock:
+            rows = self.db.execute(
+                "SELECT battery_id FROM bindings WHERE user_id=? ORDER BY battery_id", (user_id,)
+            ).fetchall()
+            return [row["battery_id"] for row in rows]
+
+    def ensure_binding(self, user_id, battery_id):
+        """越权访问校验：非本人绑定设备返回 404（不暴露设备是否存在）。"""
+        with self.lock:
+            if not self.db.execute(
+                "SELECT 1 FROM bindings WHERE user_id=? AND battery_id=?", (user_id, battery_id)
+            ).fetchone():
+                raise StoreError(404, "未找到该电池")
 
     def model_settings(self):
         with self.lock:
@@ -434,6 +558,8 @@ class Store:
             row = self._ticket(ticket_id)
             request_id = body["request_id"]
             body = {key: value for key, value in body.items() if key != "request_id"}
+            if "action" not in body:
+                raise StoreError(422, "缺少工单动作")
             prior = self.db.execute(
                 "SELECT request_body FROM ticket_history WHERE ticket_id=? AND request_id=?", (ticket_id, request_id)
             ).fetchone()

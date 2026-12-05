@@ -16,7 +16,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from . import engine, insights
 from .evaluation import compare
 from .model_connection import ModelConnection
-from .store import Store, StoreError
+from .store import OWNER_ROLE, STAFF_ROLE, Store, StoreError
 
 ASSETS = Path(__file__).with_name("static")
 LOG = logging.getLogger(__name__)
@@ -47,7 +47,7 @@ class ModelSettings(Input):
 
 class TicketAction(Input):
     action: Literal["assign", "review", "close"]
-    request_id: Annotated[str, Field(min_length=1, max_length=100, pattern=r"^[a-zA-Z0-9._:-]+$")]
+    request_id: Annotated[str, Field(min_length=1, max_length=100, pattern=r"^[a-zA-Z0-9][a-zA-Z0-9._:-]*$")]
     site: str | None = None
     outcome: Literal["confirmed", "not_found", "data_issue"] | None = None
     evidence: Annotated[str, Field(max_length=2000)] | None = None
@@ -70,6 +70,16 @@ class ImprovementUpdate(Input):
     owner: Annotated[str, Field(min_length=1, max_length=100)] | None = None
     action: Annotated[str, Field(min_length=1, max_length=1500)] | None = None
     result: Annotated[str, Field(max_length=2000)] | None = None
+
+
+class LoginRequest(Input):
+    username: Annotated[str, Field(min_length=1, max_length=100)]
+    password: Annotated[str, Field(min_length=1, max_length=200)]
+
+
+class BindRequest(Input):
+    battery_id: Annotated[str, Field(min_length=1, max_length=100)]
+    replay_id: Annotated[str, Field(min_length=1, max_length=100)] | None = None
 
 
 async def run_clock(store, stopped):
@@ -119,6 +129,22 @@ def create_app(database=None, *, transport=None, auto_tick=True):
 
     def get_store(request):
         return request.app.state.store
+
+    def require_session(request: Request, *, role: str | None = None) -> dict:
+        """校验会话，可选限制角色。无会话/过期返回 401，角色不符返回 403。"""
+        token = (request.headers.get("authorization") or "").removeprefix("Bearer ").strip()
+        if not token:
+            raise StoreError(401, "缺少登录会话")
+        user = get_store(request)._session_user(token)
+        if role is not None and user["role"] != role:
+            raise StoreError(403, "当前账号无权访问该接口")
+        return user
+
+    def require_owner(request: Request) -> dict:
+        return require_session(request, role=OWNER_ROLE)
+
+    def require_staff(request: Request) -> dict:
+        return require_session(request, role=STAFF_ROLE)
 
     api = "/api/battery"
 
@@ -210,6 +236,72 @@ def create_app(database=None, *, transport=None, auto_tick=True):
     @application.get("/", include_in_schema=False)
     def homepage():
         return FileResponse(ASSETS / "index.html")
+
+    # ---- 双入口：车主端 /api/app 与员工后台 /api/console ----
+
+    @application.post("/api/auth/login")
+    def login(request: Request, body: LoginRequest):
+        return get_store(request).login(body.username, body.password)
+
+    @application.post("/api/auth/logout")
+    def logout(request: Request):
+        token = (request.headers.get("authorization") or "").removeprefix("Bearer ").strip()
+        if token:
+            get_store(request).logout(token)
+        return {"ok": True}
+
+    @application.get("/api/app/summary")
+    def owner_summary(request: Request):
+        user = require_owner(request)
+        store = get_store(request)
+        replay_id = request.query_params.get("replay_id")
+        batteries = []
+        for battery_id in store.list_bindings(user["id"]):
+            try:
+                view = store.state(battery_id, replay_id)
+            except StoreError:
+                continue
+            batteries.append({
+                "battery_id": battery_id,
+                "severity": view["selected"]["severity"],
+                "data_status": view["selected"]["data_status"],
+                "latest": view["selected"]["latest"],
+            })
+        return {"user": {"display_name": user["display_name"]}, "batteries": batteries}
+
+    @application.get("/api/app/battery/{battery_id}")
+    def owner_battery(request: Request, battery_id: str):
+        user = require_owner(request)
+        store = get_store(request)
+        store.ensure_binding(user["id"], battery_id)
+        replay_id = request.query_params.get("replay_id")
+        return store.state(battery_id, replay_id)["selected"]
+
+    @application.post("/api/app/bind")
+    def owner_bind(request: Request, body: BindRequest):
+        user = require_owner(request)
+        get_store(request).bind_device(user["id"], body.battery_id, body.replay_id)
+        return {"ok": True, "bindings": get_store(request).list_bindings(user["id"])}
+
+    @application.post("/api/app/request-review/{event_id}")
+    def owner_request_review(request: Request, event_id: str):
+        user = require_owner(request)
+        store = get_store(request)
+        event = store._one("SELECT battery_id FROM events WHERE id=?", (event_id,), "风险事件不存在")
+        store.ensure_binding(user["id"], event["battery_id"])
+        return store.request_ticket(event_id)
+
+    @application.get("/api/console/tickets")
+    def staff_tickets(request: Request):
+        require_staff(request)
+        return get_store(request).tickets(request.query_params.get("replay_id"))
+
+    @application.post("/api/console/tickets/{ticket_id}/action")
+    def staff_ticket_action(request: Request, ticket_id: str, body: TicketAction):
+        require_staff(request)
+        if body.request_id == "created" or body.request_id.startswith("upgrade-"):
+            raise StoreError(422, "请求 ID 使用了保留前缀")
+        return get_store(request).ticket_action(ticket_id, body.model_dump(exclude_none=True))
 
     application.mount("/static", StaticFiles(directory=ASSETS, check_dir=False), name="static")
     return application
