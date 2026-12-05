@@ -1,11 +1,11 @@
 {
   "schema_version": "battery.samples.v1",
-  "generated_at": "2026-12-05T07:00:12+00:00",
+  "generated_at": "2026-12-05T07:49:12+00:00",
   "source": "simulation",
   "source_label": "模拟数据。真实阈值、BMS 数据与售后系统需另行标定与授权。",
   "generator": {
     "repository": "https://github.com/Zhu-ShuH/yadea-battery-safety",
-    "commit": "bc39b54cf37bb7fdf799a04a358849901c25ca3d",
+    "commit": "d333241759320a6ac1e91d1e541e6a84f532f467",
     "commit_dirty": false,
     "module": "battery_demo.engine",
     "exporter": "battery_demo.sample_export",
