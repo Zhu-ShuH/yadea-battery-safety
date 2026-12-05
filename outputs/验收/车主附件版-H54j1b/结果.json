@@ -1,0 +1,91 @@
+{
+  "battery": "A01",
+  "replay": "RP-90CD06EA3C",
+  "outlook": {
+    "status": "review_suggested",
+    "windows": [
+      {
+        "start_seq": 30,
+        "end_seq": 60,
+        "valid_count": 30,
+        "slope": 0.041,
+        "spread": 10.8
+      },
+      {
+        "start_seq": 60,
+        "end_seq": 90,
+        "valid_count": 30,
+        "slope": 0.19,
+        "spread": 10.8
+      },
+      {
+        "start_seq": 90,
+        "end_seq": 120,
+        "valid_count": 30,
+        "slope": 2.034,
+        "spread": 31.55
+      }
+    ]
+  },
+  "flat": {
+    "watts": 239.690338174244,
+    "minutes": 43.31433794207222,
+    "km": 14.438112647357404,
+    "low_km": 13.508357567293316,
+    "high_km": 15.369992140736993,
+    "wh_km": 11.984516908712202,
+    "projection": [
+      {
+        "minute": 0,
+        "soc": 36.04870940669715
+      },
+      {
+        "minute": 10,
+        "soc": 27.72612822009145
+      },
+      {
+        "minute": 20,
+        "soc": 19.403547033485758
+      },
+      {
+        "minute": 30,
+        "soc": 11.08096584688006
+      }
+    ]
+  },
+  "hill": {
+    "watts": 413.66934772170987,
+    "minutes": 20.09740778790585,
+    "km": 5.024351946976464,
+    "low_km": 4.6923528712700575,
+    "high_km": 5.329152030220875,
+    "wh_km": 27.57795651478066,
+    "projection": [
+      {
+        "minute": 0,
+        "soc": 28.866949897639678
+      },
+      {
+        "minute": 10,
+        "soc": 14.503430879524752
+      },
+      {
+        "minute": 20,
+        "soc": 0.13991186140982492
+      },
+      {
+        "minute": 30,
+        "soc": 0
+      }
+    ]
+  },
+  "trip": "TR-3FDC703DA8",
+  "comparison": {
+    "actual_km_after": 1.25,
+    "actual_min_after": 5,
+    "expected_soc": 31.887418813394294,
+    "error_soc_points": -3.0204689157546163,
+    "range_error_km": null
+  },
+  "b01_denied": 404
+}

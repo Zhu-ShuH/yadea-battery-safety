@@ -1,0 +1,29 @@
+{
+  "model_id": "aging-linear-v1",
+  "model_sha256": "391bbd629bcd3f01c2cc3513c888776c2a4b8899ec1e30acef61d73a21dc1a54",
+  "target": "同日潜在容量百分比、延续当前使用分布至首次 SOH ≤ 80% 的实际模拟天数",
+  "seed_rule": "sha256('aging-sim-v1/experiment/{split}/{i}'), i 从 0 开始；每个种子一块独立电池",
+  "cells": {
+    "train": 600,
+    "calibration": 150,
+    "test": 250
+  },
+  "test": {
+    "soh": {
+      "mae": 0.20671054664935462,
+      "rmse": 0.2683603631392075,
+      "coverage90": 0.9,
+      "radius90": 0.47357138980487434,
+      "train_mean_baseline_mae": 2.2533983282217354,
+      "direct_baseline_mae": 0.2517353084891327
+    },
+    "rul": {
+      "mae": 28.988572310253513,
+      "rmse": 40.716978744317615,
+      "coverage90": 0.916,
+      "radius90": 62.12874360129217,
+      "train_mean_baseline_mae": 118.1392,
+      "direct_baseline_mae": 50.37489647773793
+    }
+  }
+}

@@ -1,0 +1,116 @@
+{
+  "A01": {
+    "status": "available",
+    "soh": 91.98125127968846,
+    "days": 399.97624998632045,
+    "months": 13.140903490310324,
+    "rated_ah": 10,
+    "end_soh": 80,
+    "days_band": [
+      337.8475063850283,
+      462.1049935876126
+    ],
+    "soh_band": [
+      91.50767988988359,
+      92.45482266949334
+    ],
+    "fade_per_month": 0.6920285714285703,
+    "cycles_per_day": 0.8249333333333334,
+    "temperature_c": 26.856666666666666,
+    "history": [
+      {
+        "cycles_per_day": 0.8549,
+        "day": 120,
+        "discharge_ah": 9.5955,
+        "temperature_c": 30.71
+      },
+      {
+        "cycles_per_day": 0.8212,
+        "day": 150,
+        "discharge_ah": 9.543,
+        "temperature_c": 30.38
+      },
+      {
+        "cycles_per_day": 0.8864,
+        "day": 180,
+        "discharge_ah": 9.3869,
+        "temperature_c": 28.88
+      },
+      {
+        "cycles_per_day": 0.8241,
+        "day": 210,
+        "discharge_ah": 9.2911,
+        "temperature_c": 27.85
+      },
+      {
+        "cycles_per_day": 0.8219,
+        "day": 240,
+        "discharge_ah": 9.3844,
+        "temperature_c": 26.66
+      },
+      {
+        "cycles_per_day": 0.8288,
+        "day": 270,
+        "discharge_ah": 9.2254,
+        "temperature_c": 26.06
+      }
+    ]
+  },
+  "B01": {
+    "status": "available",
+    "soh": 83.47588181956252,
+    "days": 37.28175700730617,
+    "months": 1.2248626532174511,
+    "rated_ah": 10,
+    "end_soh": 80,
+    "days_band": [
+      0,
+      99.41050060859834
+    ],
+    "soh_band": [
+      83.00231042975764,
+      83.94945320936739
+    ],
+    "fade_per_month": 1.544628571428573,
+    "cycles_per_day": 0.8250666666666667,
+    "temperature_c": 26.623333333333335,
+    "history": [
+      {
+        "cycles_per_day": 0.8183,
+        "day": 180,
+        "discharge_ah": 9.152,
+        "temperature_c": 31.4
+      },
+      {
+        "cycles_per_day": 0.7643,
+        "day": 210,
+        "discharge_ah": 8.8976,
+        "temperature_c": 28.63
+      },
+      {
+        "cycles_per_day": 0.8165,
+        "day": 240,
+        "discharge_ah": 8.7789,
+        "temperature_c": 27.77
+      },
+      {
+        "cycles_per_day": 0.8224,
+        "day": 270,
+        "discharge_ah": 8.6238,
+        "temperature_c": 26.48
+      },
+      {
+        "cycles_per_day": 0.8106,
+        "day": 300,
+        "discharge_ah": 8.5204,
+        "temperature_c": 26.54
+      },
+      {
+        "cycles_per_day": 0.8422,
+        "day": 330,
+        "discharge_ah": 8.3281,
+        "temperature_c": 26.85
+      }
+    ]
+  }
+}
