@@ -1,0 +1,325 @@
+{
+  "schema_version": "battery.extended_truth.v1",
+  "scenario_id": "probe_frozen-hold2",
+  "family": "probe_frozen",
+  "seed": 80000008,
+  "profile": {
+    "ambient_temp_c": 24.0,
+    "charge_current_a": 3.2,
+    "initial_soc_pct": 35.0,
+    "noise_scale": 1.0,
+    "onset_window": 14,
+    "fault_scale": 1.0,
+    "duration_windows": null,
+    "window_count": 48
+  },
+  "usage": "只供离线评估和验收读取。frames/windows/SHA256SUMS 不得携带本文件任何锚点。",
+  "anchors": {
+    "frozen_probe": {
+      "probe": 2,
+      "from_seq": 600
+    }
+  },
+  "offline_evaluation": {
+    "first_yellow_window_no": 16,
+    "first_red_window_no": 17,
+    "risk_by_window": [
+      "normal",
+      "normal",
+      "normal",
+      "normal",
+      "normal",
+      "normal",
+      "normal",
+      "normal",
+      "normal",
+      "normal",
+      "normal",
+      "normal",
+      "normal",
+      "normal",
+      "normal",
+      "yellow",
+      "red",
+      "red",
+      "red",
+      "red",
+      "red",
+      "red",
+      "red",
+      "red",
+      "red",
+      "red",
+      "red",
+      "red",
+      "red",
+      "red",
+      "red",
+      "red",
+      "red",
+      "red",
+      "red",
+      "red",
+      "red",
+      "red",
+      "red",
+      "red",
+      "red",
+      "red",
+      "red",
+      "red",
+      "red",
+      "red",
+      "red",
+      "red"
+    ],
+    "windows": [
+      {
+        "window_no": 1,
+        "signal": null,
+        "event_risk": "normal"
+      },
+      {
+        "window_no": 2,
+        "signal": null,
+        "event_risk": "normal"
+      },
+      {
+        "window_no": 3,
+        "signal": null,
+        "event_risk": "normal"
+      },
+      {
+        "window_no": 4,
+        "signal": null,
+        "event_risk": "normal"
+      },
+      {
+        "window_no": 5,
+        "signal": null,
+        "event_risk": "normal"
+      },
+      {
+        "window_no": 6,
+        "signal": null,
+        "event_risk": "normal"
+      },
+      {
+        "window_no": 7,
+        "signal": null,
+        "event_risk": "normal"
+      },
+      {
+        "window_no": 8,
+        "signal": null,
+        "event_risk": "normal"
+      },
+      {
+        "window_no": 9,
+        "signal": null,
+        "event_risk": "normal"
+      },
+      {
+        "window_no": 10,
+        "signal": null,
+        "event_risk": "normal"
+      },
+      {
+        "window_no": 11,
+        "signal": null,
+        "event_risk": "normal"
+      },
+      {
+        "window_no": 12,
+        "signal": null,
+        "event_risk": "normal"
+      },
+      {
+        "window_no": 13,
+        "signal": null,
+        "event_risk": "normal"
+      },
+      {
+        "window_no": 14,
+        "signal": null,
+        "event_risk": "normal"
+      },
+      {
+        "window_no": 15,
+        "signal": null,
+        "event_risk": "normal"
+      },
+      {
+        "window_no": 16,
+        "signal": "yellow",
+        "event_risk": "yellow"
+      },
+      {
+        "window_no": 17,
+        "signal": "red",
+        "event_risk": "red"
+      },
+      {
+        "window_no": 18,
+        "signal": "red",
+        "event_risk": "red"
+      },
+      {
+        "window_no": 19,
+        "signal": "red",
+        "event_risk": "red"
+      },
+      {
+        "window_no": 20,
+        "signal": "red",
+        "event_risk": "red"
+      },
+      {
+        "window_no": 21,
+        "signal": "red",
+        "event_risk": "red"
+      },
+      {
+        "window_no": 22,
+        "signal": "red",
+        "event_risk": "red"
+      },
+      {
+        "window_no": 23,
+        "signal": "red",
+        "event_risk": "red"
+      },
+      {
+        "window_no": 24,
+        "signal": "red",
+        "event_risk": "red"
+      },
+      {
+        "window_no": 25,
+        "signal": "red",
+        "event_risk": "red"
+      },
+      {
+        "window_no": 26,
+        "signal": "red",
+        "event_risk": "red"
+      },
+      {
+        "window_no": 27,
+        "signal": "red",
+        "event_risk": "red"
+      },
+      {
+        "window_no": 28,
+        "signal": "red",
+        "event_risk": "red"
+      },
+      {
+        "window_no": 29,
+        "signal": "red",
+        "event_risk": "red"
+      },
+      {
+        "window_no": 30,
+        "signal": "red",
+        "event_risk": "red"
+      },
+      {
+        "window_no": 31,
+        "signal": "red",
+        "event_risk": "red"
+      },
+      {
+        "window_no": 32,
+        "signal": "red",
+        "event_risk": "red"
+      },
+      {
+        "window_no": 33,
+        "signal": "red",
+        "event_risk": "red"
+      },
+      {
+        "window_no": 34,
+        "signal": "red",
+        "event_risk": "red"
+      },
+      {
+        "window_no": 35,
+        "signal": "red",
+        "event_risk": "red"
+      },
+      {
+        "window_no": 36,
+        "signal": "red",
+        "event_risk": "red"
+      },
+      {
+        "window_no": 37,
+        "signal": "red",
+        "event_risk": "red"
+      },
+      {
+        "window_no": 38,
+        "signal": "red",
+        "event_risk": "red"
+      },
+      {
+        "window_no": 39,
+        "signal": "red",
+        "event_risk": "red"
+      },
+      {
+        "window_no": 40,
+        "signal": "red",
+        "event_risk": "red"
+      },
+      {
+        "window_no": 41,
+        "signal": null,
+        "event_risk": "red"
+      },
+      {
+        "window_no": 42,
+        "signal": null,
+        "event_risk": "red"
+      },
+      {
+        "window_no": 43,
+        "signal": null,
+        "event_risk": "red"
+      },
+      {
+        "window_no": 44,
+        "signal": null,
+        "event_risk": "red"
+      },
+      {
+        "window_no": 45,
+        "signal": null,
+        "event_risk": "red"
+      },
+      {
+        "window_no": 46,
+        "signal": null,
+        "event_risk": "red"
+      },
+      {
+        "window_no": 47,
+        "signal": null,
+        "event_risk": "red"
+      },
+      {
+        "window_no": 48,
+        "signal": null,
+        "event_risk": "red"
+      }
+    ]
+  },
+  "generator": {
+    "commit": "890619b63f07b476411cc349d9de0d668d300474",
+    "module": "battery_demo.extended",
+    "engine_sha256": "d352b68346722bc25b3a9ec30b7f25769a0ff8f78734278760591cb397f992e0",
+    "extended_sha256": "069ff19f00da5a06432a1c571454f75dd40a8f192e2f761bd1e88f99e322fbba"
+  }
+}

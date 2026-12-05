@@ -312,7 +312,7 @@
     ]
   },
   "generator": {
-    "commit": "683b171b95d7512f0bd3bf3aa6e2ff47bc3025b3",
+    "commit": "890619b63f07b476411cc349d9de0d668d300474",
     "module": "battery_demo.extended",
     "engine_sha256": "d352b68346722bc25b3a9ec30b7f25769a0ff8f78734278760591cb397f992e0",
     "extended_sha256": "069ff19f00da5a06432a1c571454f75dd40a8f192e2f761bd1e88f99e322fbba"
