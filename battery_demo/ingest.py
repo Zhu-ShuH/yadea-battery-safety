@@ -5,7 +5,7 @@ Scoring risk, creating a replay and writing to the database are separate,
 authorized steps. A file whose source is not yet verified stays in the import
 area.
 
-    python -m battery_demo.ingest path/to/file.csv --verified
+    python -m battery_demo.ingest path/to/file.csv --verified --spot-check
 """
 
 from __future__ import annotations
@@ -18,7 +18,7 @@ import json
 import re
 import sys
 from collections import Counter
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from statistics import median
 
@@ -32,6 +32,7 @@ LIMITS = {
     "current": (-200, 200),
     "cell_voltage": (0.5, 5),
 }
+SCALARS = ("soc", "pack_voltage", "current")
 ALIASES = {
     "ts": ("ts", "timestamp", "time", "record_time", "datetime", "date_time", "时间", "时间戳", "记录时间"),
     "battery_id": (
@@ -50,13 +51,42 @@ MODES = {
     "discharge": "discharge", "discharging": "discharge", "放电": "discharge",
 }
 PATTERNS = (
-    ("temperature", re.compile(r"^(?:temp|temperature|t|温度)[_\-]?(\d+)(?:[_\-]?c|℃)?$")),
-    ("cell_voltage", re.compile(r"^(?:cell_voltage|cellvoltage|cell_v|cellv|cell|单体电压)[_\-]?(\d+)(?:[_\-]?v)?$")),
+    ("temperature", re.compile(r"^(?:temp|temperature|t|温度)[_\-]?(\d+)(?:[_\-]?(c|f|k))?$")),
+    ("cell_voltage", re.compile(
+        r"^(?:cell_voltage|cellvoltage|cell_v|cellv|cell|单体电压)[_\-]?(\d+)(?:[_\-]?(v|mv))?$"
+    )),
 )
+GROUP_ROOTS = {"temperature": "temperature", "cell_voltage": "cell_voltage"}
 TIME_FORMATS = ("%Y/%m/%d %H:%M:%S", "%Y-%m-%d %H:%M:%S", "%Y/%m/%d %H:%M", "%Y-%m-%d %H:%M")
 ENCODINGS = ("utf-8-sig", "gb18030")
 MAX_REJECTED_LISTED = 50
 SPOT_CHECK_ROWS = 10
+
+# Normalized output is always in the canonical unit. Source units are read from
+# the column name ("电流(mA)", "current_a", "temp_1_f"); the conversions listed
+# here are applied automatically and any other unit has to be confirmed by hand.
+CANONICAL_UNITS = {"soc": "%", "current": "a", "pack_voltage": "v", "temperature": "c", "cell_voltage": "v"}
+UNIT_FACTORS = {
+    "soc": {"%": 1.0},
+    "current": {"a": 1.0, "ma": 0.001},
+    "pack_voltage": {"v": 1.0, "mv": 0.001},
+    "cell_voltage": {"v": 1.0, "mv": 0.001},
+    "temperature": {"c": 1.0},
+}
+UNIT_LABELS = {"%": "%", "a": "A", "ma": "mA", "v": "V", "mv": "mV", "c": "℃"}
+UNIT_SPELLINGS = {
+    "%": "%", "％": "%", "pct": "%", "percent": "%",
+    "a": "a", "amp": "a", "amps": "a", "安": "a", "安培": "a",
+    "ma": "ma", "毫安": "ma",
+    "v": "v", "volt": "v", "volts": "v", "伏": "v", "伏特": "v",
+    "mv": "mv", "毫伏": "mv",
+    "c": "c", "℃": "c", "°c": "c", "摄氏度": "c",
+}
+SUFFIX_UNITS = {
+    "current": (("_ma", "ma"), ("_a", "a")),
+    "pack_voltage": (("_mv", "mv"), ("_v", "v")),
+    "soc": (("_pct", "%"), ("_percent", "%"), ("%", "%")),
+}
 
 
 class IngestError(Exception):
@@ -67,41 +97,96 @@ def _normalize(name):
     return str(name or "").strip().lower().replace(" ", "").replace("（", "(").replace("）", ")")
 
 
+def _split_unit(name):
+    """Split "电流(ma)" into ("电流", "ma"); a name without a bracketed part has no unit."""
+    match = re.match(r"^(.*?)\(([^()]*)\)$", name)
+    return (match.group(1), match.group(2)) if match else (name, None)
+
+
+def _unit(text):
+    if text is None:
+        return None
+    text = text.strip().lower()
+    if "%" in text or "％" in text:
+        return "%"
+    return UNIT_SPELLINGS.get(text, text)
+
+
+def _suffix_unit(field, name):
+    return next((unit for suffix, unit in SUFFIX_UNITS.get(field, ()) if name.endswith(suffix)), None)
+
+
+def _alias_table():
+    table = {}
+    for field, names in ALIASES.items():
+        for alias in names:
+            bare, bracketed = _split_unit(_normalize(alias))
+            table[bare] = (field, _unit(bracketed) or _suffix_unit(field, bare))
+    return table
+
+
+ALIAS_TABLE = _alias_table()
+
+
+def _identify(column):
+    """Return (standard field, source unit or None) for one column, or None when unrecognized."""
+    bare, bracketed = _split_unit(_normalize(column))
+    entry = ALIAS_TABLE.get(bare)
+    if entry:
+        field, unit = entry
+    else:
+        for group, pattern in PATTERNS:
+            match = pattern.match(bare)
+            if match:
+                field, unit = f"{group}_{match.group(1)}", _unit(match.group(2))
+                break
+        else:
+            return None
+    return field, (_unit(bracketed) if bracketed is not None else unit)
+
+
+def _check_field(field):
+    if field in ALIASES or any(
+        field.startswith(f"{root}_") and field[len(root) + 1:].isdigit() for root in GROUP_ROOTS
+    ):
+        return
+    raise IngestError(f"未知的字段：{field}")
+
+
 def map_columns(columns, mapping=None):
     """Return ({standard field: column name}, unmapped columns, conflicting columns).
 
-    Aliases and numbering patterns propose a mapping; an explicit mapping
-    overrides it column by column.
+    Aliases and numbering rules propose a mapping; an explicit mapping
+    overrides it column by column and settles that field, so its losing
+    candidates no longer count as conflicts. A single probe mapped by hand
+    ("temperature": "probe") becomes the first probe.
     """
-    aliases = {alias: field for field, names in ALIASES.items() for alias in map(_normalize, names)}
-    result, unmapped, conflicts = {}, [], []
+    candidates = {}
     for column in columns:
-        name = _normalize(column)
-        field = aliases.get(name) or aliases.get(re.sub(r"\(.*?\)$", "", name))
-        if field is None:
-            field = next(
-                (f"{group}_{match.group(1)}" for group, pattern in PATTERNS if (match := pattern.match(name))),
-                None,
-            )
-        if field is None:
-            unmapped.append(column)
-        elif field in result:
-            conflicts.append(column)
-        else:
-            result[field] = column
+        found = _identify(column)
+        if found:
+            candidates[column] = found[0]
+    result = {}
+    for column, field in candidates.items():
+        result.setdefault(field, column)
     for field, column in (mapping or {}).items():
+        field = f"{GROUP_ROOTS[field]}_1" if field in GROUP_ROOTS else field
+        _check_field(field)
         if column not in columns:
             raise IngestError(f"列映射指向不存在的列：{column}")
-        for previous_field, previous in list(result.items()):
-            if previous == column and previous_field != field:
-                del result[previous_field]
-                unmapped.append(previous)
-        if field in result and result[field] != column:
-            unmapped.append(result[field])
         result[field] = column
-        if column in unmapped:
-            unmapped.remove(column)
+    unmapped = [column for column in columns if column not in result.values()]
+    settled = set((mapping or {}).values())
+    conflicts = [
+        column for column in unmapped
+        if candidates.get(column) in result and result[candidates[column]] not in settled
+    ]
     return result, unmapped, conflicts
+
+
+def _root(field):
+    """temperature_2 → temperature; scalar fields map to themselves."""
+    return field.rsplit("_", 1)[0] if field.startswith(("temperature_", "cell_voltage_")) else field
 
 
 def _read_text(path):
@@ -115,6 +200,7 @@ def _read_text(path):
 
 
 def _parse_time(text):
+    """Return (UTC moment rounded to milliseconds, naive). Naive stamps are taken as UTC."""
     value = (text or "").strip()
     if not value:
         return None, False
@@ -130,10 +216,23 @@ def _parse_time(text):
         else:
             return None, False
     naive = moment.tzinfo is None
-    return (moment.replace(tzinfo=timezone.utc) if naive else moment.astimezone(timezone.utc)), naive
+    moment = moment.replace(tzinfo=timezone.utc) if naive else moment.astimezone(timezone.utc)
+    milliseconds = (moment.microsecond + 500) // 1000
+    moment = moment.replace(microsecond=0)
+    return (moment + timedelta(seconds=1) if milliseconds == 1000 else moment.replace(microsecond=milliseconds * 1000)), naive
 
 
-def _number(field, text):
+def _format_ts(moment):
+    # Whole seconds keep the "YYYY-MM-DDTHH:MM:SSZ" form; fractional stamps keep milliseconds.
+    return moment.strftime("%Y-%m-%dT%H:%M:%S") + (f".{moment.microsecond // 1000:03d}" if moment.microsecond else "") + "Z"
+
+
+def _parse_ts(stamp):
+    return datetime.fromisoformat(stamp.replace("Z", "+00:00"))
+
+
+def _value(field, text, factor):
+    """Parse, convert to the canonical unit, then check the range."""
     value = (text or "").strip().replace(",", "")
     if not value:
         return None, f"missing_{field}"
@@ -141,17 +240,61 @@ def _number(field, text):
         number = float(value)
     except ValueError:
         return None, f"invalid_{field}"
+    number = round(number * factor, 10)
     low, high = LIMITS[field]
     return (number, None) if low <= number <= high else (None, f"out_of_range_{field}")
 
 
-def _load(path, mapping):
-    """Return (frames, rejected, facts). Every frame keeps its source row number."""
+def _units(fields, overrides):
+    """Resolve (factor by field, report by column, unconfirmed {field: column})."""
+    overrides = {key: value for key, value in (overrides or {}).items()}
+    for key, text in overrides.items():
+        root = GROUP_ROOTS.get(key, key)
+        if root not in UNIT_FACTORS:
+            raise IngestError(f"字段 {key} 没有单位可以确认")
+        unit = _unit(text)
+        if unit not in UNIT_FACTORS[root]:
+            supported = "、".join(UNIT_LABELS[item] for item in UNIT_FACTORS[root])
+            raise IngestError(f"字段 {key} 不支持单位 {text}，可确认的单位：{supported}")
+        overrides[key] = unit
+    factors, report, unconfirmed = {}, {}, {}
+    for field, column in fields.items():
+        root = _root(field)
+        if root not in CANONICAL_UNITS:
+            continue
+        detected = _identify(column)
+        unit = overrides.get(field) or overrides.get(root) or (detected[1] if detected else None) or CANONICAL_UNITS[root]
+        factor = UNIT_FACTORS[root].get(unit)
+        if factor is None:
+            unconfirmed[field] = column
+            continue
+        factors[field] = factor
+        report[column] = {"field": field, "unit": UNIT_LABELS[unit], "factor": factor}
+    return factors, report, unconfirmed
+
+
+def _records(reader):
+    """Yield (first physical line of the record, row); a quoted line break no longer shifts counts."""
+    reader.fieldnames  # read the header now so line numbers start from the first data record
+    while True:
+        try:
+            done = reader.line_num
+            row = next(reader)
+        except StopIteration:
+            return
+        except csv.Error as error:
+            raise IngestError(f"第 {reader.line_num} 行附近无法按 CSV 解析：{error}") from None
+        yield done + 1, row
+
+
+def _load(path, mapping, units=None):
+    """Return (frames, rejected, facts). Every frame keeps the line its record starts on."""
     text, encoding = _read_text(path)
     reader = csv.DictReader(io.StringIO(text, newline=""))
     if not reader.fieldnames:
         raise IngestError("文件没有表头行")
     fields, unmapped, conflicts = map_columns(reader.fieldnames, mapping)
+    factors, unit_report, unconfirmed = _units(fields, units)
     groups = {
         "temperature": sorted(
             (name for name in fields if name.startswith("temperature_")), key=lambda n: int(n.rsplit("_", 1)[1])
@@ -166,15 +309,9 @@ def _load(path, mapping):
         return reader_row.get(column) if column is not None else None
 
     frames, rejected, seen = [], [], set()
-    naive_count, coverage = 0, Counter()
-    while True:
-        try:
-            reader_row = next(reader)
-        except StopIteration:
-            break
-        except csv.Error as error:
-            raise IngestError(f"第 {reader.line_num} 行附近无法按 CSV 解析：{error}") from None
-        number = reader.line_num
+    naive_count, coverage, records = 0, Counter(), 0
+    for number, reader_row in _records(reader):
+        records += 1
         reasons = []
         moment, naive = _parse_time(get("ts"))
         naive_count += naive
@@ -183,14 +320,24 @@ def _load(path, mapping):
         values = {"battery_id": (get("battery_id") or "").strip() or None}
         if values["battery_id"] is None:
             reasons.append("missing_battery_id")
-        for field in ("soc", "pack_voltage", "current"):
-            values[field], reason = _number(field, get(field))
-            if reason:
-                reasons.append(reason)
+        for field in SCALARS:
+            if field not in fields:
+                values[field] = None
+                reasons.append(f"missing_{field}")
+            elif field not in factors:
+                values[field] = None
+                reasons.append(f"unconfirmed_unit_{field}")
+            else:
+                values[field], reason = _value(field, get(field), factors[field])
+                if reason:
+                    reasons.append(reason)
         for group, names in groups.items():
             readings = []
             for name in names:
-                value, reason = _number(group, reader_row.get(fields[name]))
+                if name not in factors:
+                    reasons.append(f"unconfirmed_unit_{group}")
+                    continue
+                value, reason = _value(group, reader_row.get(fields[name]), factors[name])
                 readings.append(value)
                 if reason:
                     reasons.append(reason)
@@ -215,7 +362,7 @@ def _load(path, mapping):
             {
                 "source_row": number,
                 "battery_id": values["battery_id"],
-                "ts": moment.strftime("%Y-%m-%dT%H:%M:%SZ"),
+                "ts": _format_ts(moment),
                 "mode": mode,
                 "soc": values["soc"],
                 "pack_voltage": values["pack_voltage"],
@@ -230,10 +377,13 @@ def _load(path, mapping):
         "fields": fields,
         "unmapped": unmapped,
         "conflicts": conflicts,
-        "row_count": reader.line_num - 1,
+        "records": records,
+        "lines": reader.line_num,
         "naive_timestamps": naive_count,
         "coverage": coverage,
         "groups": groups,
+        "units": unit_report,
+        "unconfirmed_units": unconfirmed,
     }
     return frames, rejected, facts
 
@@ -241,26 +391,26 @@ def _load(path, mapping):
 def _quality(frames, rejected, facts):
     series = {}
     for frame in frames:
-        series.setdefault(frame["battery_id"], []).append(
-            datetime.strptime(frame["ts"], "%Y-%m-%dT%H:%M:%SZ")
-        )
+        series.setdefault(frame["battery_id"], []).append(_parse_ts(frame["ts"]))
     gaps, disorder = [], 0
     for moments in series.values():
         disorder += sum(b < a for a, b in zip(moments, moments[1:]))
         gaps.extend((b - a).total_seconds() for a, b in zip(sorted(moments), sorted(moments)[1:]))
-    total = facts["row_count"] or 1
+    total = facts["records"] or 1
     duplicates = sum("duplicate_key" in item["reasons"] for item in rejected)
     coverage = {field: round(facts["coverage"][field] / total, 4) for field in REQUIRED + OPTIONAL}
     if not facts["groups"]["cell_voltage"]:
         coverage["cell_voltage"] = None
     stamps = [moment for moments in series.values() for moment in moments]
+    duration = (max(stamps) - min(stamps)).total_seconds() if stamps else None
     return {
-        "rows": facts["row_count"],
+        "rows": facts["records"],
+        "lines": facts["lines"],
         "accepted": len(frames),
         "rejected": len(rejected),
-        "first_ts": min(stamps).strftime("%Y-%m-%dT%H:%M:%SZ") if stamps else None,
-        "last_ts": max(stamps).strftime("%Y-%m-%dT%H:%M:%SZ") if stamps else None,
-        "duration_seconds": int((max(stamps) - min(stamps)).total_seconds()) if stamps else None,
+        "first_ts": _format_ts(min(stamps)) if stamps else None,
+        "last_ts": _format_ts(max(stamps)) if stamps else None,
+        "duration_seconds": int(duration) if duration is not None and duration.is_integer() else duration,
         "device_count": len(series),
         "devices": sorted(series),
         "sample_interval_seconds": {
@@ -288,12 +438,12 @@ def _quality(frames, rejected, facts):
     }
 
 
-def preview(path, mapping=None, source=None):
+def preview(path, mapping=None, source=None, units=None):
     """Describe one source file. Frames are available through load_frames()."""
     path = Path(path)
     if path.suffix.lower() in {".xlsx", ".xls", ".xlsm"}:
         raise IngestError("暂不支持 Excel，请先另存为 CSV；保留工作表引用的导入在待办清单中")
-    frames, rejected, facts = _load(path, mapping)
+    frames, rejected, facts = _load(path, mapping, units)
     missing = [
         field for field in REQUIRED
         if not any(name == field or name.startswith(field + "_") for name in facts["fields"])
@@ -303,6 +453,8 @@ def preview(path, mapping=None, source=None):
         reasons.append("missing_required_columns")
     if facts["conflicts"]:
         reasons.append("mapping_conflicts")
+    if facts["unconfirmed_units"]:
+        reasons.append("unconfirmed_units")
     if rejected:
         reasons.append("rejected_rows")
     if not frames:
@@ -328,6 +480,8 @@ def preview(path, mapping=None, source=None):
         },
         "source": source,
         "mapping": facts["fields"],
+        "units": facts["units"],
+        "unconfirmed_units": facts["unconfirmed_units"],
         "unmapped_columns": facts["unmapped"],
         "conflicting_columns": facts["conflicts"],
         "missing_required": missing,
@@ -335,36 +489,55 @@ def preview(path, mapping=None, source=None):
     }
 
 
-def load_frames(path, mapping=None):
-    """Return normalized frames for an accepted file; each keeps its source row number."""
-    frames, _, _ = _load(Path(path), mapping)
+def load_frames(path, mapping=None, units=None):
+    """Return normalized frames for an accepted file; each keeps the line its record starts on."""
+    frames, _, _ = _load(Path(path), mapping, units)
     return frames
 
 
-def spot_check(path, mapping=None, count=SPOT_CHECK_ROWS):
+def spot_check(path, mapping=None, count=SPOT_CHECK_ROWS, units=None):
     """Return raw and normalized values for evenly spaced accepted rows.
 
     Fewer than ten accepted rows are checked in full.
     """
     path = Path(path)
-    frames = load_frames(path, mapping)
+    frames = load_frames(path, mapping, units)
     if len(frames) > count:
         step = len(frames) / count
         frames = [frames[min(int(index * step), len(frames) - 1)] for index in range(count)]
     wanted = {frame["source_row"] for frame in frames}
     rows = {}
     reader = csv.DictReader(io.StringIO(_read_text(path)[0], newline=""))
-    while True:
-        try:
-            row = next(reader)
-        except StopIteration:
-            break
-        if reader.line_num in wanted:
-            rows[reader.line_num] = row
+    for number, row in _records(reader):
+        if number in wanted:
+            rows[number] = row
     return [
         {"source_row": frame["source_row"], "raw": rows.get(frame["source_row"]), "normalized": frame}
         for frame in frames
     ]
+
+
+def _spot_lines(items, mapping):
+    lines = [f"抽样对账 {len(items)} 行（原表值 → 规范化值）"]
+    for item in items:
+        raw, frame = item["raw"], item["normalized"]
+        pairs = [
+            (f"{mapping.get(field, field)}", raw.get(mapping.get(field, field)), frame[field])
+            for field in ("ts", "battery_id", "mode", "soc", "pack_voltage", "current")
+        ]
+        lines.append(f"  第 {item['source_row']} 行")
+        for column, before, after in pairs:
+            lines.append(f"    {column}: {before} → {after}")
+        for group, key in (("temperature", "temperatures"), ("cell_voltage", "cell_voltages")):
+            names = sorted((name for name in mapping if name.startswith(group + "_")), key=_probe_order)
+            if names and frame[key] is not None:
+                sources = "、".join(f"{mapping[name]} {raw.get(mapping[name])}" for name in names)
+                lines.append(f"    {sources} → {frame[key]}")
+    return lines
+
+
+def _probe_order(field):
+    return int(field.rsplit("_", 1)[1])
 
 
 def main(argv=None):
@@ -397,6 +570,16 @@ def main(argv=None):
             f"{quality['sample_interval_seconds']['median']} 秒\n"
             f"  未映射列：{'、'.join(report['unmapped_columns']) or '无'}"
         )
+        converted = [f"{column} {item['unit']} → {UNIT_LABELS[CANONICAL_UNITS[_root(item['field'])]]}（×{item['factor']}）"
+                     for column, item in report["units"].items() if item["factor"] != 1]
+        if converted:
+            print("  单位换算：" + "；".join(converted))
+        if report["unconfirmed_units"]:
+            print("  单位待确认：" + "；".join(
+                f"{field} ← {column}" for field, column in report["unconfirmed_units"].items()
+            ) + "（用 units 参数确认后重新预览）")
+        if config.spot_check:
+            print("\n".join(_spot_lines(report["spot_check"], report["mapping"])))
     return 0 if report["status"] in {"ready", "needs_attention"} else 1
 
 

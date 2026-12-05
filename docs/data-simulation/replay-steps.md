@@ -1,8 +1,8 @@
 # 回放步骤与预期结果
 
-交给 1 号（验收）和 5 号（演示与答辩）。依据实施方案 v1.2 第 1、3 节，对应 2 号在 12 月 5 日的任务：A01 固定种子回放，标出第 5 窗黄警、第 6 窗红警，另备正常充电和红警后断流两个对照场景。
+交给 1 号（验收）、4 号（验收前的独立审查）和 5 号（演示与答辩）。依据实施方案 v1.2 第 1、3 节，对应 2 号在 12 月 5 日的任务：A01 固定种子回放，标出第 5 窗黄警、第 6 窗红警，另备正常充电和红警后断流两个对照场景。
 
-下文的预期结果都已在 cebb176 基线上逐步核对，并写入自动化测试 `tests/test_sample_export.py`。所有时间都是模拟时钟。
+下文的预期结果都已在 cebb176 基线上逐步核对，并写入自动化测试 `tests/test_sample_export.py`。所有时间都是模拟时钟；「回放时间」是已结束窗口的结束时刻。
 
 ## 固定条件
 
@@ -55,11 +55,13 @@
 | 回放时间 | 已完成窗口 | 预期结果 |
 | --- | --- | --- |
 | 02:30 与 03:00 | 第 5、6 窗 | 与主场景相同，先黄警后红警 |
-| **03:30** | 第 8 窗 | 数据状态变为「数据不足」，窗口特征值为空，连续计数中断 |
+| 03:30 | 第 7 窗 | 数据仍为「数据有效」，风险为红警（第 8 窗尚未结束） |
+| **04:00** | 第 8 窗 | 数据状态变为「数据不足」，窗口特征值为空，连续计数中断 |
 | 同一时刻 | 第 8 窗 | 风险仍显示红警，既往告警保持可见，工单不受影响 |
-| 04:00 起 | 第 9 至 12 窗 | 数据恢复，数据状态回到正常，风险仍为红警 |
+| **04:30** | 第 9 窗 | 数据恢复，数据状态回到「数据有效」，风险仍为红警 |
+| 05:00 至 06:00 | 第 10 至 12 窗 | 数据有效，风险保持红警，工单仍为待核查 |
 
-这一步用来证明「数据状态」和「风险状态」是分开显示的：缺数只标数据不足，不误报为风险，也不会抹掉已有的红警。
+这一步用来证明「数据状态」和「风险状态」是分开显示的：缺数只标数据不足，不误报为风险，也不会抹掉已有的红警。回放接口的 `packs[].severity` 在第 6 至 12 窗始终为 `red`，`data_status` 只在第 8 窗为 `insufficient`；窗口样例表的 `event_risk` 列与此一致，见 [样例数据字典](sample-data-dictionary.md)。
 
 可选的第三个对照是「瞬时尖峰」：第 5 窗内有 1 秒干扰，预期全程零告警。
 
@@ -90,7 +92,12 @@ GET  /api/battery/state?replay_id={id}&battery_id=A01
 | 4 | normal | valid | window_index 3，slope 2.034，spread 31.55 | yellow 0，red 0 |
 | 5 | yellow | valid | window_index 4，slope 2.038，spread 33.75 | yellow 1，red 0，open_tickets 0 |
 | 6 | red | valid | window_index 5，slope 3.318，spread 47.45 | yellow 0，red 1，open_tickets 1 |
+| 7（gap） | red | valid | window_index 6，特征值非空 | red 1，open_tickets 1 |
 | 8（gap） | red | **insufficient** | window_index 7，valid false，valid_count 0，reason_codes ["insufficient_telemetry"] | red 1，open_tickets 1 |
+| 9（gap） | red | valid | window_index 8，特征值非空 | red 1，open_tickets 1 |
+| 10 至 12（gap） | red | valid | 特征值非空 | red 1，open_tickets 1 |
+
+`severity` 是事件风险，缺样和恢复期间都保持 `red`。`tests/test_sample_export.py` 里的 `test_event_risk_equals_the_replay_api_severity_in_every_window` 对四个场景逐窗比对了接口与样例表。
 
 其他要点：
 

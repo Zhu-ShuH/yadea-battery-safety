@@ -214,3 +214,126 @@ def test_cli_prints_a_json_report(tmp_path, capsys):
     report = json.loads(capsys.readouterr().out)
     assert report["schema_version"] == "battery.import.preview.v1"
     assert "frames" not in report and "rejected_rows" in report["report"]
+
+
+def _unit_file(tmp_path, name, header, rows):
+    return _write(tmp_path, header + "".join(rows), name=name)
+
+
+BASE_HEADER = "时间,电池编号,工况,电量(%),总压(V),{current},温度1,温度2,单体电压1{cell},单体电压2{cell},备注\n"
+BASE_ROW = "2026-12-04T08:00:00+08:00,A01,充电,37.0,47.229,{current},24.153,24.417,{cell1},{cell2},x\n"
+
+
+def test_units_in_column_names_are_converted_and_other_units_need_confirmation(tmp_path):
+    def file(name, current, cells, value, cell_values):
+        return _unit_file(
+            tmp_path, name,
+            BASE_HEADER.format(current=current, cell=cells),
+            [BASE_ROW.format(current=value, cell1=cell_values[0], cell2=cell_values[1])],
+        )
+
+    milli = file("milli.csv", "电流(mA)", "(mV)", "3209", ("3627.4", "3630.0"))
+    report = ingest.preview(milli, source=VERIFIED)
+    assert report["status"] == "ready" and report["unconfirmed_units"] == {}
+    assert report["units"]["电流(mA)"] == {"field": "current", "unit": "mA", "factor": 0.001}
+    assert report["units"]["总压(V)"] == {"field": "pack_voltage", "unit": "V", "factor": 1.0}
+    frame = ingest.load_frames(milli)[0]
+    assert frame["current"] == 3.209 and frame["cell_voltages"] == [3.6274, 3.63]
+
+    ampere = file("ampere.csv", "电流(A)", "", "3.209", ("3.6274", "3.6300"))
+    assert ingest.load_frames(ampere)[0]["current"] == 3.209
+    assert ingest.preview(ampere, source=VERIFIED)["units"]["电流(A)"]["unit"] == "A"
+
+    # The range is checked after conversion: 250000 mA is 250 A and is out of range either way.
+    heavy = file("heavy.csv", "电流(mA)", "(mV)", "250000", ("3627.4", "3630.0"))
+    assert ingest.preview(heavy, source=VERIFIED)["report"]["rejected_by_reason"] == {"out_of_range_current": 1}
+
+    kilo = file("kilo.csv", "电流(kA)", "(mV)", "3.209", ("3627.4", "3630.0"))
+    report = ingest.preview(kilo, source=VERIFIED)
+    assert report["status"] == "blocked"
+    assert report["status_reasons"] == ["unconfirmed_units", "rejected_rows", "no_accepted_rows"]
+    assert report["unconfirmed_units"] == {"current": "电流(kA)"}
+    assert report["report"]["rejected_by_reason"] == {"unconfirmed_unit_current": 1}
+    assert report["report"]["coverage"]["current"] == 0 and ingest.load_frames(kilo) == []
+
+    confirmed = ingest.preview(kilo, source=VERIFIED, units={"current": "A"})
+    assert confirmed["status"] == "ready" and confirmed["unconfirmed_units"] == {}
+    assert confirmed["units"]["电流(kA)"] == {"field": "current", "unit": "A", "factor": 1.0}
+    assert ingest.load_frames(kilo, units={"current": "A"})[0]["current"] == 3.209
+    assert ingest.load_frames(kilo, units={"current": "mA"})[0]["current"] == 0.003209
+    with pytest.raises(ingest.IngestError, match="不支持单位 kA"):
+        ingest.preview(kilo, source=VERIFIED, units={"current": "kA"})
+    with pytest.raises(ingest.IngestError, match="没有单位"):
+        ingest.preview(kilo, source=VERIFIED, units={"mode": "A"})
+
+
+def test_fractional_second_timestamps_keep_milliseconds_everywhere(tmp_path):
+    early = BASE_ROW.format(current="3.209", cell1="3.6274", cell2="3.6300").replace("08:00:00", "08:00:00.100")
+    late = early.replace("08:00:00.100", "08:00:00.800")
+    path = _unit_file(tmp_path, "fraction.csv", BASE_HEADER.format(current="电流(A)", cell=""), [early, late])
+    frames = ingest.load_frames(path)
+    assert [frame["ts"] for frame in frames] == ["2026-12-04T00:00:00.100Z", "2026-12-04T00:00:00.800Z"]
+    report = ingest.preview(path, source=VERIFIED)
+    assert report["status"] == "ready"
+    quality = report["report"]
+    assert (quality["first_ts"], quality["last_ts"], quality["duration_seconds"]) == (
+        "2026-12-04T00:00:00.100Z", "2026-12-04T00:00:00.800Z", 0.7,
+    )
+    interval = quality["sample_interval_seconds"]
+    assert (interval["min"], interval["median"], interval["max"]) == (0.7, 0.7, 0.7)
+    assert interval["histogram"] == {"<=1s": 1, "<=5s": 0, "<=60s": 0, ">60s": 0}
+
+    # Two samples inside the same millisecond are the same key: the second is a duplicate.
+    same = _unit_file(
+        tmp_path, "same.csv", BASE_HEADER.format(current="电流(A)", cell=""),
+        [early, early.replace("08:00:00.100", "08:00:00.1004")],
+    )
+    quality = ingest.preview(same, source=VERIFIED)["report"]
+    assert (quality["accepted"], quality["rejected"]) == (1, 1)
+    assert quality["rejected_rows"] == [{"row": 3, "reasons": ["duplicate_key"]}]
+
+
+def test_single_probe_mapped_by_hand_becomes_the_first_probe(tmp_path):
+    path = _write(tmp_path, "时间,电池编号,电量(%),总压(V),电流(A),探头\n2026-12-04T08:00:00+08:00,A01,37.0,47.229,3.209,25\n")
+    report = ingest.preview(path, source=VERIFIED, mapping={"temperature": "探头"})
+    assert report["status"] == "ready" and report["missing_required"] == []
+    assert report["mapping"]["temperature_1"] == "探头" and report["unmapped_columns"] == []
+    assert report["report"]["temperature_probes"] == 1
+    assert report["report"]["coverage"]["temperature"] == 1.0
+    assert ingest.load_frames(path, mapping={"temperature": "探头"})[0]["temperatures"] == [25.0]
+    assert ingest.preview(path, source=VERIFIED)["status"] == "blocked"
+
+
+def test_overriding_one_column_settles_its_conflict(tmp_path):
+    header = "时间,电池编号,工况,状态,电量(%),总压(V),电流(A),温度1\n"
+    path = _write(tmp_path, header + "2026-12-04T08:00:00+08:00,A01,充电,充电,37.0,47.229,3.209,24.153\n")
+    report = ingest.preview(path, source=VERIFIED, mapping={"mode": "状态"})
+    assert (report["status"], report["status_reasons"], report["conflicting_columns"]) == ("ready", [], [])
+    assert report["mapping"]["mode"] == "状态" and report["unmapped_columns"] == ["工况"]
+    with pytest.raises(ingest.IngestError, match="未知的字段"):
+        ingest.preview(path, mapping={"firmware": "状态"})
+
+
+def test_a_record_with_a_quoted_line_break_counts_once(tmp_path):
+    text = (
+        '时间,电池编号,电量(%),总压(V),电流(A),温度1,备注\n'
+        '2026-12-04T08:00:00+08:00,A01,37.0,47.229,3.209,24.153,"第一行\n第二行"\n'
+    )
+    path = _write(tmp_path, text)
+    report = ingest.preview(path, source=VERIFIED)
+    assert report["status"] == "ready"
+    quality = report["report"]
+    assert (quality["rows"], quality["lines"], quality["accepted"], quality["rejected"]) == (1, 3, 1, 0)
+    assert quality["coverage"]["soc"] == 1.0 and quality["duplicate_rate"] == 0
+    assert ingest.load_frames(path)[0]["source_row"] == 2
+    assert [item["source_row"] for item in ingest.spot_check(path)] == [2]
+
+
+def test_cli_text_mode_prints_the_spot_check(capsys):
+    assert ingest.main([str(SAMPLES / "frames_gap_a01_seed20261204.csv"), "--verified", "--spot-check"]) == 0
+    out = capsys.readouterr().out
+    assert "抽样对账 10 行" in out and out.count("  第 ") == 10
+    assert "第 2 行" in out and "soc_pct: 37.0 → 37.0" in out and "temp_2_c 24.417" in out
+    capsys.readouterr()
+    assert ingest.main([str(SAMPLES / "frames_gap_a01_seed20261204.csv"), "--verified"]) == 0
+    assert "抽样对账" not in capsys.readouterr().out

@@ -4,6 +4,8 @@ Frames and window features come from the simulation engine only. Injection
 truth is written to a separate file, so online detection, frontend mock data and
 analysis inputs never need to read it.
 
+The seed range is the one the replay API accepts: 0 to 2**32 - 1.
+
 Run from the repository root:
 
     python -m battery_demo.sample_export            # rewrite data/samples
@@ -32,6 +34,54 @@ HORIZON_SECONDS = 120
 CASE_WINDOW_INDEX = 3
 ROOT = Path(__file__).resolve().parents[1]
 TRUTH_NOTE = "只供离线评估和验收读取。在线检测、前端特征和研判输入不得读取本文件。"
+SEED_MIN, SEED_MAX = 0, 2**32 - 1
+# Manifest keys that may legitimately differ between two exports of the same data.
+VOLATILE_KEYS = ("generated_at", "generator")
+STABLE_GENERATOR_KEYS = ("repository", "module", "exporter", "engine_sha256", "rule_profiles_sha256")
+
+
+def check_seed(seed):
+    """Accept exactly the seeds the replay API accepts (POST /api/battery/replays)."""
+    engine._check_seed(seed)
+    if not SEED_MIN <= seed <= SEED_MAX:
+        raise ValueError(f"Seed must be between {SEED_MIN} and {SEED_MAX}")
+
+
+def _seed_argument(text):
+    try:
+        seed = int(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError("种子必须是整数") from None
+    if not SEED_MIN <= seed <= SEED_MAX:
+        raise argparse.ArgumentTypeError(f"种子取值范围为 {SEED_MIN} 至 {SEED_MAX}，与回放接口一致")
+    return seed
+
+
+def _event_risk():
+    """Mirror the store's event bookkeeping, i.e. what `packs[].severity` shows.
+
+    A window signal opens an event; a yellow event turns red on a red signal; three
+    calm windows close a yellow event; a red event stays visible for the replay.
+    """
+    state = {"red": False, "yellow": False, "calm_streak": 0}
+
+    def feed(feature, signal):
+        calm = (
+            feature["valid"] and feature["mode"] == "charge"
+            and feature["slope"] is not None and feature["spread"] is not None
+            and feature["slope"] <= feature["slope_limit"] and feature["spread"] <= feature["spread_limit"]
+        )
+        state["calm_streak"] = state["calm_streak"] + 1 if calm else 0
+        if signal and not state["red"]:
+            if state["yellow"]:
+                state["yellow"], state["red"] = False, signal == "red"
+            else:
+                state["yellow"], state["red"] = signal == "yellow", signal == "red"
+        if state["calm_streak"] >= 3:
+            state["yellow"] = False
+        return "red" if state["red"] else "yellow" if state["yellow"] else "normal"
+
+    return feed
 
 
 def replay(scenario, seed, battery_id, rule_version=engine.DEFAULT_RULE):
@@ -100,6 +150,7 @@ def window_rows(scenario, seed, pack, rule_version):
         "battery_id": pack["battery_id"],
         "rule_version": rule_version,
     }
+    risk = _event_risk()
     for feature, samples, state, signal in replay(scenario, seed, pack["battery_id"], rule_version):
         yield {
             **prefix,
@@ -125,13 +176,18 @@ def window_rows(scenario, seed, pack, rule_version):
             "reason_codes": "|".join(feature["reason_codes"]),
             "confirmed_reason_codes": "|".join(feature["confirmed_reason_codes"]),
             "signal": signal or "none",
+            "event_risk": risk(feature, signal),
         }
 
 
 def _fleet_summary(seed, rule_version):
     rows = []
     for pack in engine.packs("fleet"):
-        signals = [signal or "none" for _, _, _, signal in replay("fleet", seed, pack["battery_id"], rule_version)]
+        risk = _event_risk()
+        signals, risks = [], []
+        for feature, _, _, signal in replay("fleet", seed, pack["battery_id"], rule_version):
+            signals.append(signal or "none")
+            risks.append(risk(feature, signal))
         yellow = [number for number, signal in enumerate(signals, 1) if signal == "yellow"]
         red = [number for number, signal in enumerate(signals, 1) if signal == "red"]
         rows.append(
@@ -147,6 +203,7 @@ def _fleet_summary(seed, rule_version):
                 "first_red_window_no": red[0] if red else "",
                 "red_window_count": len(red),
                 "final_signal": signals[-1],
+                "final_risk": risks[-1],
             }
         )
     return rows
@@ -200,6 +257,8 @@ def _truth(seed, rule_version):
             "label": "positive" if within_horizon else "negative",
             "note": "只证明窗口与锚点的位置关系，不代表模型能在黄警前触发。",
         },
+        # Mean lead and delay are distances to the injection anchors, so they stay offline.
+        "offline_evaluation": compare("fleet", seed),
     }
 
 
@@ -210,6 +269,8 @@ def _expected(windows):
         )
 
     def evidence(number):
+        if number is None:
+            return None
         row = next(row for row in windows["anomaly"] if row["window_no"] == number)
         return {
             "window_no": row["window_no"],
@@ -236,6 +297,8 @@ def _expected(windows):
             "insufficient_window_nos": [
                 row["window_no"] for row in windows["gap"] if not row["valid"]
             ],
+            # What the list must keep showing while data is missing and after it returns.
+            "risk_by_window": [row["event_risk"] for row in windows["gap"]],
         },
     }
 
@@ -260,7 +323,7 @@ def _git(*arguments):
 
 def build(seed=engine.DEFAULT_SEED, rule_version=engine.DEFAULT_RULE):
     """Return ({file name: bytes}, manifest) for one seed without touching the disk."""
-    engine._check_seed(seed)
+    check_seed(seed)
     pack = engine.packs("anomaly")[0]
     tag = f"seed{seed}"
     frames = {
@@ -286,22 +349,21 @@ def build(seed=engine.DEFAULT_SEED, rule_version=engine.DEFAULT_RULE):
         **{f"windows_{scenario}_a01_{tag}.csv": len(windows[scenario]) for scenario in SAMPLE_SCENARIOS},
         f"fleet_summary_{tag}.csv": len(summary),
     }
-    plan = engine._fault_plan("anomaly", seed, "A01")
-    timeline = [
-        {"sim_seconds": plan.onset_seq, "record": "anomaly_injection_onset", "visibility": "offline_only"}
-    ]
+    # Only what the interface shows: the windows at which the detector raised yellow and red.
+    # Injection onset and the severe node are in the truth file, never here.
+    timeline = []
     for level in ("yellow", "red"):
-        row = next(row for row in windows["anomaly"] if row["signal"] == level)
-        timeline.append(
-            {
-                "sim_seconds": row["end_seq"],
-                "record": f"window_{row['window_no']}_end_{level}",
-                "visibility": "online",
-                "slope_c_per_min": row["slope_c_per_min"],
-                "spread_mv": row["spread_mv"],
-            }
-        )
-    timeline.append({"sim_seconds": plan.severe_seq, "record": "simulated_severe_node", "visibility": "offline_only"})
+        for row in windows["anomaly"]:
+            if row["signal"] == level:
+                timeline.append(
+                    {
+                        "sim_seconds": row["end_seq"],
+                        "record": f"window_{row['window_no']}_end_{level}",
+                        "slope_c_per_min": row["slope_c_per_min"],
+                        "spread_mv": row["spread_mv"],
+                    }
+                )
+                break
 
     manifest = {
         "schema_version": "battery.samples.v1",
@@ -339,7 +401,6 @@ def build(seed=engine.DEFAULT_SEED, rule_version=engine.DEFAULT_RULE):
         },
         "a01_timeline": timeline,
         "expected": _expected(windows),
-        "evaluation": compare("fleet", seed),
         "files": [
             {"path": f"data/samples/{name}", "rows": row_counts.get(name), "sha256": _digest(documents[name])}
             for name in documents
@@ -353,9 +414,34 @@ def build(seed=engine.DEFAULT_SEED, rule_version=engine.DEFAULT_RULE):
     return documents, manifest
 
 
+def _manifest_problems(directory, manifest):
+    """Compare the stored manifest on stable fields; the generator commit is checked on its own."""
+    path = Path(directory) / "manifest.json"
+    if not path.is_file():
+        return ["missing  manifest.json"]
+    try:
+        stored = json.loads(path.read_text(encoding="utf-8"))
+        if not isinstance(stored, dict):
+            raise ValueError
+    except (ValueError, OSError):
+        return ["unreadable  manifest.json"]
+    keys = sorted((set(stored) | set(manifest)) - set(VOLATILE_KEYS))
+    differences = [key for key in keys if stored.get(key) != manifest.get(key)]
+    generator, reference = stored.get("generator"), manifest["generator"]
+    generator = generator if isinstance(generator, dict) else {}
+    differences += [
+        f"generator.{key}" for key in STABLE_GENERATOR_KEYS if generator.get(key) != reference.get(key)
+    ]
+    problems = [f"manifest  与当前引擎输出不一致的字段：{'、'.join(differences)}"] if differences else []
+    commit = generator.get("commit")
+    if commit and not _git("rev-parse", "--verify", "--quiet", f"{commit}^{{commit}}") and _git("rev-parse", "HEAD"):
+        problems.append(f"manifest  记录的生成提交 {commit[:12]} 在本仓库中找不到")
+    return problems
+
+
 def verify(seed=engine.DEFAULT_SEED, directory="data/samples", rule_version=engine.DEFAULT_RULE):
     """Compare the files on disk with a fresh in-memory build. Return a list of problems."""
-    documents, _ = build(seed, rule_version)
+    documents, manifest = build(seed, rule_version)
     problems = []
     base = Path(directory)
     for name in sorted(documents):
@@ -366,12 +452,13 @@ def verify(seed=engine.DEFAULT_SEED, directory="data/samples", rule_version=engi
             problems.append(f"missing  {name}")
         elif path.read_bytes() != documents[name]:
             problems.append(f"changed  {name}")
+    problems += _manifest_problems(base, manifest)
     return problems
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description="导出固定种子样例数据")
-    parser.add_argument("--seed", type=int, default=engine.DEFAULT_SEED, help="仿真种子")
+    parser.add_argument("--seed", type=_seed_argument, default=engine.DEFAULT_SEED, help="仿真种子，0 至 2^32-1")
     parser.add_argument("--out", default="data/samples", help="输出目录（相对当前目录）")
     parser.add_argument("--check", action="store_true", help="只校验已有文件与当前引擎输出是否一致")
     config = parser.parse_args(argv)
@@ -381,7 +468,7 @@ def main(argv=None):
             print("样例数据与当前引擎输出不一致：")
             print("\n".join(problems))
             return 1
-        print("样例数据与当前引擎输出逐字节一致。")
+        print(f"样例数据与当前引擎输出逐字节一致（种子 {config.seed}）。")
         return 0
     documents, manifest = build(config.seed)
     directory = Path(config.out)
@@ -389,10 +476,10 @@ def main(argv=None):
     for name, content in documents.items():
         (directory / name).write_bytes(content)
     expected = manifest["expected"]
+    yellow, red = expected["anomaly"]["first_yellow_window_no"], expected["anomaly"]["first_red_window_no"]
     print(
         f"已写出 {len(documents)} 个文件到 {directory.as_posix()}。"
-        f"种子 {config.seed}：异常场景第 {expected['anomaly']['first_yellow_window_no']} 窗黄警、"
-        f"第 {expected['anomaly']['first_red_window_no']} 窗红警；"
+        f"种子 {config.seed}：异常场景第 {yellow or '无'} 窗黄警、第 {red or '无'} 窗红警；"
         f"正常充电告警 {expected['normal']['alerts']} 条，瞬时尖峰告警 {expected['spike']['alerts']} 条；"
         f"断流场景缺样窗口 {expected['gap']['insufficient_window_nos']}。"
     )
