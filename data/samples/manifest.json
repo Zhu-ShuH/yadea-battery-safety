@@ -1,17 +1,17 @@
 {
   "schema_version": "battery.samples.v1",
-  "generated_at": "2026-12-05T07:11:52+00:00",
+  "generated_at": "2026-12-06T01:50:30+00:00",
   "source": "simulation",
   "source_label": "模拟数据。真实阈值、BMS 数据与售后系统需另行标定与授权。",
   "generator": {
     "repository": "https://github.com/Zhu-ShuH/yadea-battery-safety",
-    "commit": "d333241759320a6ac1e91d1e541e6a84f532f467",
+    "commit": "c544b1d7e2643bccc530e7c3bab472b3abea59e4",
     "commit_dirty": false,
     "module": "battery_demo.engine",
     "exporter": "battery_demo.sample_export",
     "engine_sha256": "b0b16149df7dbee9f03a6edf3b911bd4a44263b6458c0e65e9537eadd9a68203",
     "rule_profiles_sha256": "d983eca90f49dc3c1ed1f4e7f30b22b19d3b211438c78a1f5d9ba02e99502576",
-    "python": "3.12.16"
+    "python": "3.13.14"
   },
   "seed": 20261204,
   "rule_version": "battery-rules-v1",
