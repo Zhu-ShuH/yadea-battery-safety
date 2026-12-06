@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>数据监测大屏 · 电安卫士</title>
+  <script src="/static/theme.js"></script>
+  <link rel="stylesheet" href="/static/tokens.css">
+  <link rel="stylesheet" href="/static/ui.css">
+  <link rel="stylesheet" href="/static/styles.css">
+  <link rel="stylesheet" href="/static/ride-monitor.css">
+  <script defer src="/static/ride-simulation.js"></script>
+  <script defer src="/static/monitor.js"></script>
+</head>
+<body class="ride-board">
+  <main class="ride-board-main">
+    <header class="ride-board-head">
+      <div>
+        <a href="/console" class="ride-board-back">返回员工工作台</a>
+        <h1>数据监测大屏</h1>
+        <p>本地骑行仿真 · 14 台演示车辆 · 每秒采样</p>
+      </div>
+      <div class="ride-board-actions">
+        <a class="button button-secondary" href="/owner">车主端</a>
+        <a class="button button-secondary" href="/console#service?desk=feedback">车主反馈<span id="monitor-feedback-count" aria-live="polite"></span></a>
+        <span id="monitor-clock"></span>
+        <button id="monitor-play" class="button button-secondary" type="button">暂停回放</button>
+        <button id="monitor-full" class="button button-secondary" type="button" hidden>全屏</button>
+      </div>
+    </header>
+    <p id="monitor-full-message" role="status" hidden></p>
+    <div class="fleet-layout"><aside class="ride-board-panel fleet-inventory">
+      <h2>资产清单 <small id="fleet-count"></small></h2>
+      <input id="fleet-search" type="search" aria-label="搜索资产" placeholder="搜索电池、型号或网点">
+      <div class="fleet-filters"><select id="fleet-chem" aria-label="化学体系"><option value="">全部化学体系</option></select>
+      <select id="fleet-risk" aria-label="风险等级"><option value="">全部风险等级</option><option value="normal">暂无预警</option><option value="yellow">黄色预警</option><option value="red">红色预警</option></select></div>
+      <div id="fleet-assets"></div><p id="fleet-empty" hidden>没有匹配的资产</p>
+    </aside><div class="fleet-column">    <dl class="ride-board-totals" aria-label="电池风险概览">
+      <div><dt>监测车辆</dt><dd id="monitor-total"></dd></div>
+      <div data-risk="normal"><dt>暂无预警</dt><dd id="monitor-normal"></dd></div>
+      <div data-risk="yellow"><dt>黄色预警</dt><dd id="monitor-yellow"></dd></div>
+      <div data-risk="red"><dt>红色预警</dt><dd id="monitor-red"></dd></div>
+    </dl>
+
+      <section class="ride-board-panel" aria-labelledby="monitor-trend-title">
+        <div class="ride-board-panel-head">
+          <div><h2 id="monitor-trend-title">电池温度趋势</h2><p id="monitor-trend-caption"></p></div>
+          <p id="monitor-trend-value"></p>
+        </div>
+        <svg class="ride-board-chart" width="600" height="220" viewBox="0 0 600 220" role="img" aria-labelledby="monitor-chart-title">
+          <title id="monitor-chart-title">所选车辆的模拟电池温度历史</title>
+          <g class="ride-board-chart-grid">
+            <path d="M40 20H584 M40 60H584 M40 100H584 M40 140H584 M40 180H584 M40 20V180 M312 20V180 M584 20V180"/>
+          </g>
+          <g class="ride-board-chart-label">
+            <text x="0" y="24">65 °C</text><text x="0" y="64">55 °C</text><text x="0" y="104">45 °C</text><text x="0" y="144">35 °C</text><text x="0" y="184">25 °C</text>
+            <text x="40" y="208">−60 秒</text><text x="312" y="208" text-anchor="middle">−30 秒</text><text x="584" y="208" text-anchor="end">当前</text>
+          </g>
+          <polyline id="monitor-line"/>
+          <circle id="monitor-point" r="4"/>
+        </svg>
+        <div class="monitor-health">
+          <h3>单体电压矩阵 <small id="monitor-cell-count"></small></h3>
+          <div id="monitor-cells"></div>
+          <h3>容量健康与剩余寿命</h3>
+          <dl class="monitor-health-stats"><div><dt>容量健康度 SOH</dt><dd id="monitor-soh">—</dd></div>
+          <div><dt>预计剩余寿命</dt><dd id="monitor-rul">—</dd></div></dl>
+          <p id="monitor-health-source"></p>
+        </div>
+      </section>
+
+    <section class="ride-board-panel"><h2>型号风险对照</h2><div class="ride-board-table"><table>
+    <thead><tr><th>型号</th><th>监测数量</th><th>黄警</th><th>红警</th></tr></thead><tbody id="fleet-models"></tbody></table></div></section>
+        <section class="ride-board-panel" aria-labelledby="monitor-vehicles-title">
+      <div class="ride-board-panel-head"><div><h2 id="monitor-vehicles-title">车辆实时监测</h2><p>选择车辆查看温度趋势</p></div></div>
+      <div class="ride-board-table" tabindex="0" role="region" aria-label="车辆监测数据">
+        <table>
+          <thead><tr><th scope="col">车辆</th><th scope="col">当前路况</th><th scope="col">电池温度</th><th scope="col">剩余电量</th><th scope="col">放电电流</th><th scope="col">120 秒后温度</th><th scope="col">风险状态</th></tr></thead>
+          <tbody id="monitor-vehicles"></tbody>
+        </table>
+      </div>
+    </section>
+</div><div class="fleet-column">
+    <section class="ride-board-panel"><h2>风险评估</h2><p id="fleet-assessment"></p>
+      <dl id="fleet-readings"></dl></section>      <section class="ride-board-panel" aria-labelledby="monitor-event-title">
+        <div class="ride-board-panel-head"><div><h2 id="monitor-event-title">近期预警</h2><p>按风险变化记录，显示最近 5 条</p></div></div>
+        <ul id="monitor-events" class="ride-board-events"></ul>
+      </section>
+</div></div>
+  </main>
+</body>
+</html>

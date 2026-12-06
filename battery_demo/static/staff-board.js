@@ -51,23 +51,45 @@ function syncReplaySwitcher() {
   setOptions(sel, opts, currentId);
 }
 
+// Stable fictional sales records for the built-in simulation packs only.
+function simulatedSale(id, replay) {
+  if (replay?.source_kind !== "simulation" || !/^[AB](0[1-9]|1[0-9]|20)$/.test(id)) return null;
+  const index = Number(id.slice(1)) - 1 + (id[0] === "B" ? 20 : 0);
+  const number = String(index + 1).padStart(3, "0");
+  const stores = ["城北体验店", "城东体验店", "城南体验店", "城西体验店"];
+  return {
+    customer: "模拟客户 " + number,
+    order: "XS-26-" + number,
+    store: stores[index % stores.length],
+    date: "2026-05-" + String(1 + Math.floor(index / 2)).padStart(2, "0")
+  };
+}
+
+function salesFleet() {
+  return getList(app.data?.replays).find(r => r.source_kind === "simulation" && r.scenario === "fleet");
+}
+
 function assetInventory() {
   const q = byId("asset-search").value.trim().toLowerCase(), level = byId("asset-level").value;
   const packs = getList(app.data?.packs).slice().sort((a, b) => {
     const d = packPriority(a) - packPriority(b);
     return d !== 0 ? d : String(a.battery_id).localeCompare(String(b.battery_id));
   });
-  const matches = packs.filter(p => [p.battery_id, p.batch, p.model].join(" ").toLowerCase().includes(q)
+  const replay = app.data?.replay;
+  byId("fleet-sales").hidden = replay?.scenario === "fleet" || (!salesFleet() && !app.session?.can_control_replay);
+  const matches = packs.filter(p => [p.battery_id, p.batch, p.model,
+    ...Object.values(simulatedSale(p.battery_id, replay) || {})].join(" ").toLowerCase().includes(q)
     && (!level
       || (level === "flagged" && p.prediction_flagged === true)
       || (level === "unknown" && p.data_status !== "valid")
       || (level !== "flagged" && effectiveSeverity(p) === level)));
   byId("asset-count").textContent = matches.length + " / " + packs.length;
   byId("asset-list").innerHTML = matches.map(p => {
+    const sale = simulatedSale(p.battery_id, replay);
     const flagPill = p.prediction_flagged ? '<span class="asset-flag-pill">预测达阈</span>' : "";
     const metrics = isNumber(p.latest_temp_max) || isNumber(p.latest_spread)
       ? ` · ${fixed(p.latest_temp_max, 1)}°C / ${fixed(p.latest_spread, 0)}mV` : "";
-    return `<a href="${routeHref("analysis", { battery: p.battery_id, replay: app.route.replay })}" aria-current="${p.battery_id === app.batteryId ? "true" : "false"}"><b>${shown(p.battery_id)}</b><span>${flagPill} ${status(effectiveSeverity(p))}</span><small>批次 ${shown(p.batch)} · ${shown(p.model)}${metrics}</small></a>`;
+    return `<a href="${routeHref("analysis", { battery: p.battery_id, replay: app.route.replay })}" aria-current="${p.battery_id === app.batteryId ? "true" : "false"}"><b>${shown(p.battery_id)}</b><span>${flagPill} ${status(effectiveSeverity(p))}</span><small>${sale ? sale.customer + " · " + sale.store + "<br>" : ""}批次 ${shown(p.batch)} · ${shown(p.model)}${metrics}</small></a>`;
   }).join("") || '<p class="empty-inline">没有匹配的电池。</p>';
 }
 
@@ -196,9 +218,13 @@ function telemetryBoard(pack) {
     }
   }
 
+  const sale = simulatedSale(pack.battery_id, app.data.replay);
+  const saleHtml = sale ? `<section class="board-card"><h2>客户销售档案 <small>模拟销售</small></h2><div class="board-body">${detailRows([
+    ["客户", sale.customer], ["电池编号", pack.battery_id], ["销售单号", sale.order], ["销售门店", sale.store], ["售出日期", sale.date]
+  ])}</div></section>` : "";
   const summaryHtml = `<section class="board-card"><h2>风险评估 <small>${shown(app.data.replay.rule_version)}</small></h2><div class="board-body">${status(effectiveSeverity(pack))} ${shown(pack.battery_id)}
   ${detailRows([["数据质量", label(pack.data_status) + " · " + fixed(latest?.valid_count) + " / 30 帧"], ["最高温 / 电芯压差", fixed(valid ? latest.temp_max : null, 1) + " °C / " + fixed(valid ? latest.spread : null, 1) + " mV"], ["工况 / SOC", label(latest?.mode) + " / " + fixed(sample?.soc, 1) + " %"]])}
-  <button class="button button-secondary" id="download-evidence" type="button">导出证据包</button></div></section>`;
+  <button class="button button-secondary" id="download-evidence" type="button">导出证据包</button></div></section>${saleHtml}`;
   const summaryBox = byId("assessment-summary");
   if (summaryBox.dataset.html !== summaryHtml) { summaryBox.innerHTML = summaryHtml; summaryBox.dataset.html = summaryHtml; }
 }
@@ -220,6 +246,7 @@ function staffBoardChrome() {
   byId("desk-feedback").hidden = !service;
   byId("desk-import").hidden = !canImport;
   byId("desk-owner-link").hidden = !isDemo;
+  byId("desk-ride-monitor").hidden = !app.session;
   byId("staff-password").hidden = !app.session?.account_mode;
 
   const pendingCount = getList(app.extras.service?.feedback).filter(f => (f.status || (f.reply ? "replied" : "pending")) === "pending").length;
@@ -369,6 +396,11 @@ function initGlassTooltip() {
 }
 
 function bindStaffBoard() {
+  byId("fleet-sales").addEventListener("click", () => {
+    const fleet = salesFleet();
+    if (fleet) location.hash = routeHref("analysis", {replay: fleet.id});
+    else if (app.session?.can_control_replay) void newReplay("fleet", true);
+  });
   byId("asset-search").addEventListener("input", assetInventory);
   byId("asset-level").addEventListener("change", assetInventory);
   byId("replay-switcher")?.addEventListener("change", (e) => {

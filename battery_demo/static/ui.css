@@ -23,6 +23,11 @@ html.theme-transitioning body {
   box-shadow: var(--neu-primary-shadow);
   position: relative;
 }
+:is(.owner-page, .console-page, .login-page) .brand-badge {
+  background: var(--yadea-orange);
+  color: var(--yadea-on-orange);
+  box-shadow: none;
+}
 .brand-badge span {
   width: 19px;
   height: 11px;

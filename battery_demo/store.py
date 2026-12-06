@@ -1267,6 +1267,10 @@ class Store:
             "SELECT id,sender,body,ts FROM feedback_messages WHERE feedback_id=? ORDER BY id", (fid,)
         )]
 
+    def pending_feedback_count(self):
+        with self.lock:
+            return self.db.execute("SELECT count(*) FROM owner_feedback WHERE status='pending'").fetchone()[0]
+
     def feedback_inbox(self):
         with self.lock:
             rows = [dict(row) for row in self.db.execute("SELECT * FROM owner_feedback ORDER BY rowid DESC")]

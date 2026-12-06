@@ -654,3 +654,94 @@
   --staff-neutral-14-a15: #24242426;
   --staff-neutral-9-2: #161716;
 }
+
+/* —— 车主端 / 登录页「厂商 App 浅色风」皮肤（参考雅迪 · 九号 · 爱玛 · 极氪手机端）
+ * 浅灰蓝渐变底 + 纯白大圆角卡 + 彩色渐变图标砖 + 白色底部标签栏；暗色主题同构。 */
+:root {
+  --app-outside: #e4e9f1;
+  --app-floor: linear-gradient(180deg, #e9f0fb 0%, #f2f5fa 18%, #f5f6f9 100%);
+  --app-head: #e9f0fb;
+  --card: #ffffff;
+  --card-radius: 20px;
+  --card-gap: 12px;
+  --card-shadow: 0 6px 18px -8px rgb(15 23 42 / 10%), 0 1px 3px rgb(15 23 42 / 4%);
+  --tile: #f3f5f9;
+  --soft-btn: #f1f3f7;
+  --soft-btn-ink: #1f2937;
+  --tabbar: rgb(255 255 255 / 96%);
+  --tabbar-line: rgb(15 23 42 / 6%);
+  --tile-blue: linear-gradient(145deg, #7cc0ff, #2f7bf6);
+  --tile-orange: linear-gradient(145deg, #ffc06b, #ff7a2f);
+  --tile-green: linear-gradient(145deg, #6ee7b7, #10b981);
+  --tile-violet: linear-gradient(145deg, #c4b0ff, #7a5af8);
+}
+:root[data-theme="dark"] {
+  --app-outside: #04070c;
+  --app-floor: linear-gradient(180deg, #111b2e 0%, #0b111d 20%, #0b111d 100%);
+  --app-head: #111b2e;
+  --card: #0f1726;
+  --card-shadow: 0 6px 18px -8px rgb(0 0 0 / 55%), 0 1px 3px rgb(0 0 0 / 40%);
+  --tile: #182338;
+  --soft-btn: #182338;
+  --soft-btn-ink: #e2e8f0;
+  --tabbar: rgb(15 23 38 / 96%);
+  --tabbar-line: rgb(148 163 184 / 14%);
+}
+
+/* Shared visual identity for the owner app and the staff console. */
+:is(.owner-page, .console-page, .login-page, .ride-board) {
+  --yadea-orange: #ff671f;
+  --yadea-action: #ba450b;
+  --yadea-on-orange: #ffffff;
+  --yadea-paper: #f6f5f2;
+  --yadea-card: #ffffff;
+  --yadea-line: #deddd9;
+  --yadea-line-strong: #bcb8b1;
+  --yadea-ink: #262728;
+  --yadea-muted: #625f5c;
+  --yadea-link: #933600;
+  --yadea-wash: #fff0e6;
+}
+:root[data-theme="dark"] :is(.owner-page, .console-page, .login-page, .ride-board) {
+  --yadea-paper: #191919;
+  --yadea-card: #252525;
+  --yadea-line: #44413f;
+  --yadea-line-strong: #66615e;
+  --yadea-ink: #f4f1ed;
+  --yadea-muted: #c3bdb8;
+  --yadea-link: #ffad83;
+  --yadea-wash: #452e24;
+}
+.console-page {
+  --cc-bg: var(--yadea-paper);
+  --cc-card: var(--yadea-card);
+  --cc-line: var(--yadea-line);
+  --cc-line-strong: var(--yadea-line-strong);
+  --cc-ink-strong: var(--yadea-ink);
+  --cc-ink: var(--yadea-ink);
+  --cc-muted: var(--yadea-muted);
+  --cc-quiet: var(--yadea-muted);
+  --cc-accent: var(--yadea-link);
+  --cc-accent-strong: var(--yadea-link);
+  --cc-accent-soft: var(--yadea-wash);
+  --cc-solid: var(--yadea-action);
+  --cc-on-solid: var(--yadea-on-orange);
+  --cc-shadow: 0 2px 6px rgb(48 39 30 / 5%);
+}
+.owner-page, .login-page {
+  --accent: var(--yadea-link);
+  --accent-strong: var(--yadea-link);
+  --accent-solid: var(--yadea-action);
+  --accent-soft: var(--yadea-wash);
+  --ink: var(--yadea-ink);
+  --ink-strong: var(--yadea-ink);
+  --muted: var(--yadea-muted);
+  --quiet: var(--yadea-muted);
+  --card: var(--yadea-card);
+  --app-outside: var(--yadea-paper);
+  --app-head: var(--yadea-card);
+  --app-floor: radial-gradient(ellipse at 85% 12%, var(--yadea-wash), transparent 450px), var(--yadea-paper);
+  --soft-btn: var(--yadea-paper);
+  --soft-btn-ink: var(--yadea-ink);
+  --tile: var(--yadea-paper);
+}

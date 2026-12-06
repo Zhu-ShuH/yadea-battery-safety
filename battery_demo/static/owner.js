@@ -511,6 +511,82 @@
     return button;
   }
 
+  // 服务宫格：四个入口全部复用已有真实功能，不做空壳按钮。
+  function serviceHub(pack) {
+    const host = el("service-hub");
+    if (!host) return;
+    host.hidden = !pack;
+    if (!pack) return;
+    const items = [
+      ["在线客服", "green", "M21 11.5a8.5 8.5 0 0 1-12.4 7.5L4 20.5l1.3-4.2A8.5 8.5 0 1 1 21 11.5Z", () => assistant.open(pack, null, summary.tickets)],
+      ["附近网点", "blue", "M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11Zm0-8a3 3 0 1 1 0-6 3 3 0 0 1 0 6Z", () => {
+        showSection("mobility");
+        requestAnimationFrame(() => {
+          const find = el("ride-demo-find");
+          if (find && find.getAttribute("aria-expanded") === "false") find.click();
+          el("ride-demo-repair")?.scrollIntoView({ behavior: "smooth", block: "start" });
+        });
+      }],
+      ["提交反馈", "orange", "M4 5h16v11H9l-5 4V5Zm4 4h8m-8 3h5", () => openFeedback(pack)],
+      ["全部工单", "violet", "M6 3h12a1 1 0 0 1 1 1v17l-3-1.8-4 1.8-4-1.8L5 21V4a1 1 0 0 1 1-1Zm3 5h6m-6 4h5", () => {
+        const all = el("all-tickets");
+        if (all && !all.hidden) all.click();
+        else el("tickets-section")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      }]
+    ];
+    const grid = node("div", null, "service-grid");
+    for (const [label, tone, path, run] of items) {
+      const tile = node("button", null, "service-tile");
+      tile.type = "button";
+      tile.dataset.tone = tone;
+      const icon = node("i");
+      icon.setAttribute("aria-hidden", "true");
+      icon.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="' + path + '"/></svg>';
+      tile.append(icon, node("span", label));
+      tile.onclick = run;
+      grid.append(tile);
+    }
+    host.replaceChildren(grid);
+  }
+
+  // 故障预警弹窗：只呈现规则引擎已判定的风险结论，不新增、不降级、不覆盖任何告警。
+  const alertSeen = new Set();
+  function alertInfo(pack) {
+    if (!pack) return null;
+    const [label, level] = risk(pack);
+    if (level === "red") return { level, title: "高风险预警", sub: label, advice: "请立即停止充电、远离电池并切勿自行拆解；如见烟雾、异味或鼓包，请拨打当地应急救援并联系授权网点。" };
+    if (level === "yellow") return { level, title: "风险提醒", sub: label, advice: "检测到充电指标偏离，建议结束本次充电并申请授权网点核查。" };
+    if (pack.charge_outlook?.status === "review_suggested") return { level: "outlook", title: "充电关注提醒", sub: label, advice: "未来 2 分钟充电温升或压差趋势偏高，建议留意充电状态并可按需核查。" };
+    return null;
+  }
+  function openAlert(pack, override) {
+    const base = alertInfo(pack), dialog = el("alert-dialog");
+    if (!base || !dialog) return;
+    const info = override ? { ...base, ...override } : base;
+    dialog.dataset.level = info.level;
+    el("alert-title").textContent = info.title;
+    el("alert-sub").textContent = (pack.nickname || "我的电动车") + " · " + pack.battery_id + " · " + info.sub;
+    el("alert-advice").textContent = info.advice;
+    el("alert-basis").textContent = pack.data_status === "valid" ? "依据最近 30 秒采样数据（本地仿真）" : "遥测数据不足，既有高风险提醒保持可见";
+    const actions = el("alert-actions");
+    actions.replaceChildren();
+    if (pack.ticket_id) actions.append(action("查看本次工单进度", "ticketId", pack.ticket_id, true));
+    else if (pack.event_id && !uncertain.has(pack.event_id)) {
+      const request = action("立即申请网点核查", "requestEvent", pack.event_id, true);
+      request.dataset.battery = pack.battery_id;
+      actions.append(request);
+    }
+    const hasPrimary = actions.childElementCount > 0;
+    actions.append(action("咨询电池小助理", "alertChat", pack.battery_id, !hasPrimary), action("我知道了", "alertClose", "1"));
+    actions.onclick = event => {
+      const target = event.target.closest("button");
+      if (!target) return;
+      if (target.dataset.alertChat) { dialog.close(); assistant.open(pack, null, summary.tickets); return; }
+      if (target.dataset.alertClose || target.dataset.ticketId || target.dataset.requestEvent) dialog.close();
+    };
+    if (!dialog.open) dialog.showModal();
+  }
+
   function showSummary() {
     const { batteries, tickets } = summary;
     el("packs-title").textContent = "已绑定电池 · " + batteries.length;
@@ -521,6 +597,14 @@
     el("pack-list").replaceChildren(...(pack ? [packCard(pack)] : []));
     el("mobility-list")?.replaceChildren(...(pack ? [mobilityCard(pack)] : []));
     el("feedback-host")?.replaceChildren(...(pack ? [serviceFeedbackCard(pack)] : []));
+    serviceHub(pack);
+    const warn = alertInfo(pack);
+    if (el("owner-alert")) el("owner-alert").hidden = !warn;
+    if (el("alert-dot")) el("alert-dot").hidden = !(warn && (warn.level === "red" || warn.level === "yellow"));
+    if (warn && !selected && !document.querySelector("dialog[open]")) {
+      const key = [pack.battery_id, warn.level, pack.event_id || "", pack.charge_outlook?.status || ""].join("|");
+      if (!alertSeen.has(key)) { alertSeen.add(key); openAlert(pack); }
+    }
     assistant.sync(pack, tickets);
     const fabDot = el("assistant-fab-dot");
     if (fabDot) {
@@ -592,6 +676,7 @@
     el("account").hidden = !summary;
     el("sign-out").hidden = !summary;
     el("owner-password").hidden = !accountMode || !summary;
+    if (el("owner-alert")) el("owner-alert").hidden = !summary || !alertInfo(summary.batteries.find(p => p.battery_id === currentVehicle) || summary.batteries[0]);
     el("owner-nav").hidden = !summary;
     el("detail").hidden = !selected;
     el("overview").hidden = !!selected;
@@ -846,6 +931,24 @@
   });
   if (accountMode) window.ui?.bindPasswordDialog?.(el("owner-password"), "owner");
   el("refresh").addEventListener("click", refresh);
+  el("owner-alert")?.addEventListener("click", () => {
+    const pack = summary?.batteries.find(item => item.battery_id === currentVehicle) || summary?.batteries[0];
+    openAlert(pack);
+  });
+  // 下一段工况选到「上坡高负载」且电池已有风险结论时，弹出危险提示（不新增判定，只提示既有结论）。
+  window.addEventListener("owner-ride-load", event => {
+    const pack = summary?.batteries.find(item => item.battery_id === event.detail.battery);
+    const warn = alertInfo(pack);
+    if (!pack || !warn || event.detail.load !== "climb") return;
+    openAlert(pack, {
+      level: warn.level,
+      title: "高负载骑行风险提示",
+      sub: "下一段：上坡高负载",
+      advice: warn.level === "red"
+        ? "当前电池处于高风险预警，请勿继续骑行或充电；上坡高负载会显著加剧温升，建议立即停止并联系授权网点。"
+        : "当前电池存在风险提示，上坡高负载会加快温升与压差变化，建议结束本次行程并申请网点核查。"
+    });
+  });
   function showSection(next, restoreScroll = false) {
     if (writing || !summary) return;
     stop();

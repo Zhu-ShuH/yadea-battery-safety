@@ -1,61 +1,262 @@
-/* Surface treatment only. Risk messages, data and actions come from the owner's existing views. */
-body.owner-page {
-  --owner-alpha:.6;
-  background:var(--owner-glass-floor);
+/* 车主端皮肤层：厂商 App 浅色风（参考雅迪 / 九号 / 爱玛 / 极氪手机端）
+ * 浅灰蓝渐变底 + 纯白大圆角卡 + 彩色渐变图标砖 + 白色底部标签栏。
+ * 只改表面材质与层级，不改信息结构与交互；颜色全部取自 tokens.css。
+ * 本层在 owner.html 中最后加载，用于覆盖 owner.css / owner-reference.css 的旧皮肤。 */
+
+body.owner-page { background: var(--app-outside); }
+body.owner-page::before { content: none; }
+.owner-page .owner-app { background: var(--app-floor); }
+.owner-page :is(.owner-wrap, .reference-view, .owner-mobility) { background: transparent; }
+
+/* —— 顶栏：与渐变顶部同色，去掉描边与模糊 —— */
+.owner-page .owner-mast {
+  background: var(--app-head);
+  border-bottom: 0;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
 }
-body.owner-page::before {
-  content:"";position:fixed;inset:0;pointer-events:none;
-  background:var(--owner-glass-light-field);
+.owner-page .mast-row { padding: 8px 14px; }
+.owner-page .mast-brand strong { font-size: 16px; }
+.owner-page .mast-brand small { color: var(--quiet); }
+.owner-page .mast-action { color: var(--muted); }
+.owner-page .theme-switch {
+  border-color: transparent;
+  background: var(--card);
+  box-shadow: var(--card-shadow);
 }
-.owner-page .owner-app {position:relative;isolation:isolate;background:transparent}
-.owner-page :is(.owner-wrap,.reference-view,.owner-mobility,.kpis) {background:transparent}
-.owner-page #owner-main {padding-inline:12px}
-.owner-page :is(.page-toolbar,#sync-line) {padding-inline:4px}
-.owner-page .page-toolbar {padding-top:18px}
-.owner-page .reference-view {display:grid;gap:10px}
-.owner-page .owner-app :is(.owner-mast,.owner-nav,.reference-view>section,.reference-view>.aging-details,.mob-section,.kpis>.k,.detail-card,.ticket-link,.pending-panel,.feedback-dialog,.assistant-dialog,#tickets-section) {
-  background:rgb(var(--owner-pane, var(--owner-glass-pane)) / var(--owner-alpha));
-  border:1px solid var(--owner-glass-rim-low);border-top-color:var(--owner-glass-rim);
-  border-radius:19px;box-shadow:var(--owner-glass-elevation);
-  backdrop-filter:blur(14px) saturate(145%);-webkit-backdrop-filter:blur(14px) saturate(145%);
+
+/* —— 页面标题与刷新 —— */
+.owner-page .page-toolbar { padding: 6px 16px 2px; }
+.owner-page .page-toolbar h1 {
+  font-size: 22px !important;
+  font-weight: 700;
+  letter-spacing: var(--tracking-heading);
+  color: var(--ink-strong);
 }
-.owner-page .owner-app .owner-mast {border-radius:0 0 18px 18px}
+.owner-page #refresh {
+  min-height: 34px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--soft-btn);
+  color: var(--soft-btn-ink);
+  box-shadow: none;
+  font-size: 13px;
+  font-weight: 600;
+}
+.owner-page #sync-line { padding-inline: 16px; color: var(--quiet); }
+
+/* —— 主体：每块内容一张白卡 —— */
+.owner-page #owner-main { padding: 0 12px calc(96px + env(safe-area-inset-bottom)); }
+.owner-page .reference-view { display: grid; gap: var(--card-gap); }
+.owner-page .reference-view > * {
+  background: color-mix(in srgb, var(--card) 60%, transparent);
+  border: 1px solid var(--yadea-line);
+  border-radius: var(--card-radius);
+  box-shadow: var(--card-shadow);
+  padding: 16px;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+.owner-page .reference-view > .kpis {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  padding: 12px;
+}
+.owner-page .reference-view .kpis > .k {
+  background: var(--tile);
+  border: 0;
+  border-radius: 14px;
+  padding: 12px 10px;
+}
+.owner-page .reference-view .kpis .v { font-size: 19px; color: var(--ink-strong); }
+.owner-page .reference-view .kpis .l { color: var(--quiet); }
+
+/* —— 车况首屏 —— */
+.owner-page .reference-view .hero h1 { font-size: 20px; font-weight: 700; }
+.owner-page .reference-view .hero .advice { border-radius: 14px; }
+.owner-page .hero-actions .button { border-radius: 12px; }
+.owner-page .reference-view .veh button { background: var(--tile); border-radius: 14px; }
+.owner-page .reference-view .veh button.on { background: var(--accent-soft); }
+
+/* —— 电池小助理入口：做成「在线客服」卡（图标砖 + 标题 + 副标题 + 按钮） —— */
+.owner-page .reference-view > .assistant-entry {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+}
+.owner-page .assistant-entry::before {
+  content: "";
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  border-radius: 15px;
+  background: var(--yadea-orange);
+}
+.owner-page .assistant-entry::after {
+  content: "";
+  position: absolute;
+  left: 29px;
+  width: 22px;
+  height: 22px;
+  background: var(--on-accent);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 11.5a8.5 8.5 0 0 1-12.4 7.5L4 20.5l1.3-4.2A8.5 8.5 0 1 1 21 11.5Z'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 11.5a8.5 8.5 0 0 1-12.4 7.5L4 20.5l1.3-4.2A8.5 8.5 0 1 1 21 11.5Z'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.owner-page .assistant-entry > div { flex: 1 1 auto; min-width: 0; }
+.owner-page .assistant-entry .button { flex: 0 0 auto; margin: 0; border-radius: 999px; }
+.owner-page .reference-view > .assistant-entry.is-danger { background: var(--danger-bg); }
+.owner-page .reference-view > .assistant-entry.is-danger::before { background: var(--tile-orange); }
+.owner-page .reference-view > .assistant-entry.is-warn { background: var(--warn-bg); }
+
+/* —— 折叠块（依据 / 判定说明） —— */
+.owner-page .reference-view details summary {
+  padding: 0;
+  font-size: 14.5px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.owner-page .reference-view details .c { padding: 10px 0 0; }
+.owner-page .reference-view .aging-details .c { padding: 10px 0 0; }
+
+/* —— 服务与工单 —— */
+.owner-page #tickets-section {
+  margin-top: var(--card-gap);
+  padding: 16px;
+  background: color-mix(in srgb, var(--card) 60%, transparent);
+  border: 1px solid var(--yadea-line);
+  border-radius: var(--card-radius);
+  box-shadow: var(--card-shadow);
+}
+.owner-page #tickets-section .section-head h2,
+.owner-page #tickets-title { font-size: 17px; font-weight: 700; color: var(--ink-strong); }
+.owner-page .ticket-list { background: transparent; border: 0; border-radius: 0; }
+.owner-page .ticket-link { padding: 14px 4px; border-radius: 12px; }
+.owner-page .ticket-link + .ticket-link { border-top: 1px solid var(--line-soft); }
+.owner-page #all-tickets { color: var(--accent-strong); font-size: 13px; }
+
+/* —— 服务宫格（在线客服 / 附近网点 / 提交反馈 / 全部工单） —— */
+.owner-page .service-hub { margin: 0 0 var(--card-gap); }
+.owner-page .service-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  padding: 16px 8px;
+  background: var(--card);
+  border-radius: var(--card-radius);
+  box-shadow: var(--card-shadow);
+}
+.owner-page .service-tile {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 4px 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: transform .12s var(--ease-out);
+}
+.owner-page .service-tile:active { transform: scale(.95); }
+.owner-page .service-tile i {
+  width: 46px;
+  height: 46px;
+  display: grid;
+  place-items: center;
+  border-radius: 15px;
+  color: var(--on-accent);
+}
+.owner-page .service-tile i svg { width: 22px; height: 22px; }
+.owner-page .service-tile[data-tone] i {
+  background: var(--yadea-wash);
+  color: var(--yadea-link);
+}
+/* —— 按钮 —— */
+.owner-page .button { border-radius: 12px; }
+.owner-page .button-primary { border: 0; background: var(--accent-solid); color: var(--yadea-on-orange); box-shadow: none; }
+.owner-page .button-secondary { border: 0; background: var(--soft-btn); color: var(--soft-btn-ink); }
+
+/* —— 底部标签栏：白底、当前项品牌色 —— */
 .owner-page .owner-app .owner-nav {
-  bottom:max(8px,env(safe-area-inset-bottom));width:min(calc(100% - 24px),calc(var(--app-width) - 24px));
-  padding:5px;border-radius:25px;box-shadow:var(--owner-glass-elevation),var(--owner-glass-nav-shadow);
+  bottom: max(8px, env(safe-area-inset-bottom));
+  width: min(calc(100% - 20px), calc(var(--app-width) - 20px));
+  padding: 5px 8px;
+  background: var(--card);
+  border: 1px solid var(--yadea-line);
+  border-radius: 28px;
+  box-shadow: var(--card-shadow);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
 }
-.owner-page .owner-nav button {min-height:47px;border-radius:19px}
-.owner-page .owner-nav [aria-current=page] {background:var(--deep);color:var(--on-deep)}
-.owner-page .reference-view .hero {padding:19px 16px 16px}
-.owner-page .reference-view .advice {margin-top:13px;line-height:1.55}
-.owner-page .reference-view .kpis {padding:0;gap:7px;border:0}
-.owner-page .reference-view .kpis>.k {padding:12px 8px;border-radius:14px}
-.owner-page .reference-view .kpis .v {color:var(--ink-strong)}
-.owner-page .reference-view>.assistant-entry {--owner-pane:var(--owner-glass-assistant-pane);margin:0;padding:14px}
-.owner-page .reference-view>.assistant-entry.is-danger {--owner-pane:var(--owner-glass-danger-rgb)}
-.owner-page .reference-view>.assistant-entry.is-warn {--owner-pane:var(--owner-glass-warn-rgb)}
-.owner-page .reference-view .owner-mobility {padding:0}
-.owner-page .reference-view .mob-section:first-child {margin-top:0}
-.owner-page #tickets-section {margin-top:12px;padding:15px}
-.owner-page .fbcard {background:transparent;border:0;padding:0}
-.owner-page .owner-app :is(.feedback-dialog,.assistant-dialog)[open] {
-  backdrop-filter:blur(24px) saturate(135%);box-shadow:var(--owner-glass-elevation),var(--owner-glass-sheet-shadow);
+.owner-page .owner-nav button { min-height: 52px; border-radius: 12px; color: var(--quiet); font-size: 11.5px; }
+.owner-page .owner-nav [aria-current="page"] { background: var(--yadea-action); color: var(--yadea-on-orange); }
+.owner-page .owner-nav [aria-current="page"] svg { stroke-width: 2.1; }
+
+/* —— 悬浮小助理按钮与弹窗 —— */
+.owner-page .feedback-fab { color: var(--yadea-on-orange); background: var(--yadea-action); box-shadow: var(--card-shadow); }
+.owner-page .owner-app :is(.feedback-dialog, .assistant-dialog) {
+  background: var(--card);
+  border: 0;
+  border-radius: 22px 22px 0 0;
+  box-shadow: var(--shadow-3);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
 }
-.owner-page .assistant-footer {background:rgb(var(--owner-pane, var(--owner-glass-pane)) / var(--owner-alpha))}
-.owner-page .owner-app :is(.hero,.detail-card,.assistant-entry) {position:relative}
-.owner-page .owner-app :is(.hero,.detail-card,.assistant-entry)::after {
-  content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
-  border:1px solid transparent;border-top-color:var(--owner-glass-rim);border-left-color:var(--owner-glass-edge-reflection);
+.owner-page .assistant-footer { background: var(--card); }
+.owner-page .owner-app :is(.hero, .detail-card)::after { content: none; }
+
+/* —— 弹窗宽度收进手机框内：左右各留 12px，四角全圆角的悬浮卡片 —— */
+.owner-page .owner-app :is(.feedback-dialog, .assistant-dialog, .assistant-lightbox) {
+  width: min(calc(100% - 24px), calc(var(--app-width) - 24px));
+  max-width: calc(var(--app-width) - 24px);
+  margin: auto;
+  border-radius: 22px;
 }
-@supports (mask-composite:exclude) {
-  .owner-page .owner-app :is(.hero,.detail-card,.assistant-entry,.owner-nav)::after {
-    content:"";position:absolute;inset:0;padding:2px;border:0;border-radius:inherit;pointer-events:none;
-    background:var(--owner-glass-edge-spectrum);
-    mask:linear-gradient(currentColor 0 0) content-box,linear-gradient(currentColor 0 0);mask-composite:exclude;
-    backdrop-filter:blur(2px) saturate(155%);
-  }
+
+/* —— 故障预警弹窗 —— */
+.owner-page .alert-dialog { padding: 20px; }
+.owner-page .alert-head { display: flex; align-items: center; gap: 12px; }
+.owner-page .alert-head > div { min-width: 0; }
+.owner-page .alert-icon {
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border-radius: 15px;
+  background: var(--tile-blue);
+  color: var(--on-accent);
+  font-size: 20px;
+  font-weight: 700;
 }
-@media(prefers-reduced-transparency:reduce) {
-  body.owner-page {--owner-alpha:1}
-  body.owner-page::before {display:none}
+.owner-page .alert-dialog[data-level="red"] .alert-icon { background: var(--danger); }
+.owner-page .alert-dialog[data-level="yellow"] .alert-icon { background: var(--tile-orange); }
+.owner-page .alert-dialog h2 { font-size: 19px; font-weight: 700; }
+.owner-page .alert-dialog #alert-advice {
+  margin: 14px 0 8px;
+  font-size: 14.5px;
+  line-height: 1.65;
+  color: var(--ink);
+}
+.owner-page .alert-actions { display: grid; gap: 8px; margin-top: 16px; }
+.owner-page .alert-actions .button { width: 100%; justify-content: center; }
+.owner-page .mast-alert { position: relative; }
+.owner-page .alert-dot {
+  position: absolute;
+  top: 9px;
+  right: 1px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--danger);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .owner-page .owner-nav { background: var(--card); }
 }

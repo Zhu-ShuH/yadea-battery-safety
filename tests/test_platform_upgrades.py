@@ -277,9 +277,13 @@ def test_owner_analyst_dispatch_station_end_to_end_workflows(tmp_path, monkeypat
         assert ack.status_code == 200
         assert ack.json()["status"] == "acknowledged"
 
+        pending_url = "/api/battery/feedback/pending-count"
+        pending_before = client.get(pending_url).json()["pending"]
+        assert pending_before >= 1
         rep = client.post(f"/api/battery/feedback/{fid}/reply", json={"reply": "收到，请先暂停充电，我们将安排网点复查。"})
         assert rep.status_code == 200
         assert rep.json()["status"] == "replied"
+        assert client.get(pending_url).json()["pending"] == pending_before - 1
 
         # Owner sees unread reply, marks read, and posts follow-up
         ov_b2 = client.get("/api/owner/overview").json()
@@ -289,6 +293,7 @@ def test_owner_analyst_dispatch_station_end_to_end_workflows(tmp_path, monkeypat
         assert mr.status_code == 200 and mr.json()["owner_unread"] == 0
         fu = client.post(f"/api/owner/feedback/{fid}/action", json={"action": "followup", "body": "已拔掉充电器，请问何时可进店？"})
         assert fu.status_code == 200 and len(fu.json()["messages"]) == 2
+        assert client.get(pending_url).json()["pending"] == pending_before
 
         # Escalate B01 feedback to a ticket (NO fake events fabricated!)
         esc1 = client.post(f"/api/battery/feedback/{fid}/escalate")

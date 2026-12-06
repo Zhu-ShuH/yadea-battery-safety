@@ -22,6 +22,7 @@
   <script defer src="/static/app.js"></script>
   <script defer src="/static/model.js"></script>
   <link rel="stylesheet" href="/static/staff-glass.css">
+  <link rel="stylesheet" href="/static/console-clean.css">
   <script defer src="/static/staff-task.js"></script>
   <script defer src="/static/staff-visuals.js"></script>
   <script defer src="/static/staff-glass.js"></script>
@@ -40,6 +41,7 @@
           <button id="desk-import" type="button" hidden>数据导入</button>
           <a id="desk-owner-link" href="/owner">车主端</a>
         </div>
+        <a id="desk-ride-monitor" class="button button-secondary" href="/static/monitor.html" hidden>数据监测大屏</a>
         <span class="board-pill" id="crumb-view">工作台</span>
         <button id="staff-password" class="button button-secondary" type="button" hidden>修改密码</button>
         <button id="staff-logout" class="button button-secondary" type="button" hidden>退出员工会话</button>
@@ -104,7 +106,8 @@
             <h2>资产清单 <small id="asset-count"></small></h2>
             <div class="asset-filters">
               <select id="replay-switcher" aria-label="切换回放数据源" hidden></select>
-              <input id="asset-search" aria-label="搜索电池、批次或型号" placeholder="搜索电池 ID / 批次 / 型号">
+              <button id="fleet-sales" type="button" class="button button-secondary" hidden>查看 40 包模拟销售台账</button>
+              <input id="asset-search" aria-label="搜索客户、销售单、门店、电池、批次或型号" placeholder="搜索客户 / 销售单 / 电池">
               <select id="asset-level" aria-label="风险等级"><option value="">全部风险等级</option><option value="red">红色预警</option><option value="flagged">预测达复核阈值</option><option value="yellow">黄色预警</option><option value="normal">无活动预警</option><option value="unknown">数据不足</option></select>
             </div>
             <div id="asset-list"></div>

@@ -1,0 +1,249 @@
+/* 后台「Corporate Clean」皮肤层
+ * 中性灰白底 + 纯白细边卡片 + 雅迪橙唯一强调色；去掉网格底、玻璃模糊、光斑与立体倾斜。
+ * 只改表面材质与层级，不动结构与交互；颜色全部取自 tokens.css 的 --cc-* 令牌。
+ * 在 index.html 中最后加载，覆盖 staff-glass.css 的液态玻璃皮肤。 */
+
+body.console-page.pv,
+body.pv.console-page[data-glass],
+body.console-page[data-glass="liquid"] {
+  --glass-alpha: 1;
+  --pane-rgb: 255 255 255;
+  --glaze: var(--cc-card);
+  --edge: var(--cc-line);
+  --shade: var(--cc-shadow);
+  --rule: transparent;
+  --island: var(--cc-solid);
+  --island-wash: var(--cc-accent-soft);
+  --ink-strong: var(--cc-ink-strong);
+  --ink: var(--cc-ink);
+  --muted: var(--cc-muted);
+  --quiet: var(--cc-quiet);
+  --accent: var(--cc-accent);
+  --accent-strong: var(--cc-accent-strong);
+  --accent-bright: var(--cc-accent);
+  --line: var(--cc-line);
+  --surface: var(--cc-card);
+  --surface-2: var(--cc-bg);
+  --surface-sunken: var(--cc-bg);
+  --r-lg: 12px;
+  --r: 10px;
+  background-image: none !important;
+  background-color: var(--cc-bg) !important;
+}
+html[data-theme="dark"] body.pv.console-page[data-glass] { --pane-rgb: 15 23 38; }
+
+/* —— 卡片与面板：纯白、细边、轻阴影、无模糊 —— */
+body.pv.console-page[data-glass] :is(.replay, .board-card, .panel, .staff-kpis > div, .status-strip > div, .soh-gauge-card, .empty-state, .tp-dialog[open], .tp-analysis, .tp-foot) {
+  background: var(--cc-card) !important;
+  border: 1px solid var(--cc-line) !important;
+  border-radius: 12px !important;
+  box-shadow: var(--cc-shadow) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+body.pv.console-page[data-glass] #asset-column {
+  background: var(--cc-card) !important;
+  border: 1px solid var(--cc-line) !important;
+  border-radius: 12px !important;
+  box-shadow: var(--cc-shadow) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+body.pv[data-glass="liquid"] :is(.pv-task, .replay, #asset-column)::after { content: none !important; }
+
+/* —— 顶栏：白底 + 底部细线 —— */
+body.pv.console-page[data-glass] .topbar {
+  background: var(--cc-card) !important;
+  border: 0 !important;
+  border-bottom: 1px solid var(--cc-line) !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+body.pv.console-page .topbar :is(.button, .theme-switch, .board-pill, .pv-material, .pv-roles, .pv-baseline) {
+  background: var(--cc-card) !important;
+  border: 1px solid var(--cc-line) !important;
+  border-radius: 8px !important;
+  box-shadow: none !important;
+  color: var(--cc-ink) !important;
+}
+body.pv.console-page .pv-material::before { content: none !important; }
+body.pv.console-page .staff-switch button[aria-pressed="true"] {
+  background: var(--cc-solid) !important;
+  border-color: var(--cc-solid) !important;
+  color: var(--cc-on-solid) !important;
+  border-radius: 6px !important;
+  box-shadow: none !important;
+}
+
+/* —— 页面标题与说明：去掉装饰性渐变与过大字距 —— */
+body.pv.console-page .page-intro h1 {
+  font-size: clamp(22px, 1.7vw, 28px);
+  letter-spacing: var(--tracking-heading);
+  color: var(--cc-ink-strong) !important;
+  background: none !important;
+  -webkit-text-fill-color: currentColor !important;
+}
+
+/* —— 指标卡：白底细边；告警色保留，普通指标收敛到墨色与品牌橙，0 值弱化 —— */
+body.pv.console-page :is(.staff-kpis, .status-strip) > div { padding: 14px 12px; }
+body.pv.console-page :is(.staff-kpis, .status-strip) > div :is(b, .eyed-number) { letter-spacing: -.02em; }
+body.pv.console-page :is(.staff-kpis, .status-strip) [data-tone="blue"],
+body.pv.console-page :is(.staff-kpis, .status-strip) [data-tone="purple"] { --pv-value: var(--cc-ink-strong); }
+body.pv.console-page :is(.staff-kpis, .status-strip) [data-tone="teal"] { --pv-value: var(--cc-accent); }
+body.pv.console-page :is(.staff-kpis, .status-strip) > div.is-zero :is(b, .eyed-number) { color: var(--cc-quiet) !important; }
+body.pv.console-page :is(.staff-kpis, .status-strip) > div[data-tone="danger"]:not(.is-zero) { border-color: var(--danger-line) !important; }
+body.pv.console-page :is(.staff-kpis, .status-strip) > div[data-tone="watch"]:not(.is-zero) { border-color: var(--warn-line) !important; }
+body.pv.console-page :is(.staff-kpis, .status-strip) > div .pv-open { color: var(--cc-quiet) !important; }
+body.pv.console-page :is(.staff-kpis, .status-strip) > div .pv-open:hover,
+body.pv.console-page :is(.staff-kpis, .status-strip) > div .pv-open:focus-visible {
+  color: var(--cc-accent-strong) !important;
+  background: var(--cc-accent-soft) !important;
+}
+
+/* —— 列表与表格：细线分隔、无悬浮位移 —— */
+body.pv.console-page .board-card > h2 { border-bottom: 1px solid var(--cc-line) !important; }
+body.pv #asset-list a:hover { background: var(--cc-accent-soft) !important; }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  body.pv.console-page .pv-task:hover {
+    transform: none !important;
+    box-shadow: var(--cc-shadow) !important;
+    border-color: var(--cc-line-strong) !important;
+  }
+}
+
+/* —— 弹窗：白底、12px 圆角、无模糊 —— */
+body.pv.console-page .tp-dialog,
+body.pv[data-glass="liquid"] .tp-dialog[open] {
+  background: var(--cc-card) !important;
+  border: 1px solid var(--cc-line) !important;
+  border-radius: 12px !important;
+  box-shadow: 0 12px 32px -12px rgb(15 23 42 / 22%) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+body.pv .tp-dialog::backdrop { background: var(--overlay) !important; backdrop-filter: none !important; }
+
+/* —— 按钮体系：次按钮白底细边、主按钮品牌橙实底；去掉悬浮位移与立体阴影 —— */
+body.pv.console-page :is(.button-secondary, .button-icon, .theme-switch, .pv-roles, .pv-baseline, .pv-material, .staff-switch, .pv-scenes, .tp-tabs, .tp-dialog .tp-close) {
+  background: var(--cc-card) !important;
+  border: 1px solid var(--cc-line) !important;
+  border-radius: 8px !important;
+  box-shadow: none !important;
+  color: var(--cc-ink) !important;
+}
+body.pv.console-page .button-primary {
+  background: var(--cc-solid) !important;
+  border: 1px solid var(--cc-solid) !important;
+  border-radius: 8px !important;
+  box-shadow: none !important;
+  color: var(--cc-on-solid) !important;
+}
+body.pv.console-page :is(.button-secondary, .button-icon, .theme-switch, .pv-roles, .pv-baseline):not(:disabled):hover {
+  transform: none !important;
+  background: var(--cc-bg) !important;
+  border-color: var(--cc-line-strong) !important;
+  box-shadow: none !important;
+  color: var(--cc-ink-strong) !important;
+}
+body.pv.console-page .button-primary:not(:disabled):hover {
+  transform: none !important;
+  background: var(--cc-solid) !important;
+  box-shadow: none !important;
+  filter: brightness(1.08);
+}
+body.pv.console-page :is(.button-secondary, .button-icon, .theme-switch, .pv-roles, .pv-baseline, .button-primary, .pv-note, .tp-close):not(:disabled):active,
+body.pv #rail-toggle:active .pv-rail-icon {
+  transform: none !important;
+  box-shadow: none !important;
+}
+
+/* —— 分段控件：白底轨道 + 品牌橙选中块 —— */
+body.pv.console-page .staff-switch button {
+  background: transparent !important;
+  color: var(--cc-ink) !important;
+  box-shadow: none !important;
+}
+body.pv.console-page .staff-switch button[aria-pressed="true"] {
+  background: var(--cc-solid) !important;
+  color: var(--cc-on-solid) !important;
+}
+body.pv .pv-scenes button { color: var(--cc-muted) !important; }
+body.pv .pv-scenes button[aria-pressed="true"] { color: var(--cc-on-solid) !important; }
+body.pv .pv-scene-marker {
+  background: var(--cc-solid) !important;
+  border-radius: 6px !important;
+  box-shadow: none !important;
+}
+body.pv.console-page .tp-tabs button { color: var(--cc-muted) !important; }
+body.pv.console-page .tp-tabs button[aria-pressed="true"] {
+  background: var(--cc-solid) !important;
+  color: var(--cc-on-solid) !important;
+  box-shadow: none !important;
+}
+
+/* —— 资产栏强调件：品牌橙实底，替换原来的深色渐变 —— */
+body.pv.console-page :is(.pv-rail-icon, .pv-note) {
+  background: var(--cc-solid) !important;
+  color: var(--cc-on-solid) !important;
+  box-shadow: none !important;
+}
+body.pv.console-page .pv-note small { color: var(--cc-on-solid) !important; opacity: .82; }
+body.pv.console-page .pv-asset-highlight { background: var(--cc-accent-soft) !important; }
+
+/* —— 图表与弹窗内面板：去掉内阴影与暖色底 —— */
+body.pv.console-page :is(.cell-matrix > div, .slope-plot-wrap) { box-shadow: none !important; }
+body.pv.console-page .tp-face {
+  background: var(--cc-bg) !important;
+  border-color: var(--cc-line) !important;
+  box-shadow: none !important;
+}
+body.pv.console-page .glass-tooltip {
+  background: var(--cc-card) !important;
+  border: 1px solid var(--cc-line) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+/* —— 卡片悬浮光斑与回放流开关：去掉指针光晕，按钮改白底细边 —— */
+body.pv.console-page :is(.board-card, .panel).pv-task::before { display: none !important; }
+body.pv.console-page .pv-flow-toggle {
+  background: var(--cc-card) !important;
+  border: 1px solid var(--cc-line) !important;
+  color: var(--cc-ink) !important;
+  box-shadow: none !important;
+}
+
+/* —— 暗色主题：压过 staff-glass.css 的暗色液态玻璃令牌 —— */
+html[data-theme="dark"] body.pv.console-page[data-glass],
+html[data-theme="dark"] body.console-page.pv {
+  --glaze: var(--cc-card);
+  --edge: var(--cc-line);
+  --shade: var(--cc-shadow);
+  --rule: transparent;
+  --island: var(--cc-solid);
+  --island-wash: var(--cc-accent-soft);
+  --ink-strong: var(--cc-ink-strong);
+  --ink: var(--cc-ink);
+  --muted: var(--cc-muted);
+  --quiet: var(--cc-quiet);
+  --accent: var(--cc-accent);
+  --accent-strong: var(--cc-accent-strong);
+  --accent-bright: var(--cc-accent);
+  --line: var(--cc-line);
+  --surface: var(--cc-card);
+  --surface-2: var(--cc-bg);
+  --surface-sunken: var(--cc-bg);
+}
+
+body.pv.console-page #role-nav a[aria-current="page"] {
+  background: var(--cc-accent-soft);
+  color: var(--cc-accent-strong);
+  box-shadow: inset 0 -3px var(--cc-solid);
+}
+body.pv.console-page #asset-column .pv-note {
+  background: var(--cc-accent-soft) !important;
+  color: var(--cc-ink) !important;
+}
+body.pv.console-page #asset-column .pv-note small { color: var(--cc-muted) !important; }

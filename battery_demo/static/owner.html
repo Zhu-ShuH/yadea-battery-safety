@@ -16,8 +16,11 @@
   <script defer src="/static/mobility.js"></script>
   <link rel="stylesheet" href="/static/owner-assistant.css">
   <link rel="stylesheet" href="/static/owner-glass.css">
+  <link rel="stylesheet" href="/static/ride-monitor.css">
   <script defer src="/static/owner-assistant.js"></script>
   <script defer src="/static/owner.js"></script>
+  <script defer src="/static/ride-simulation.js"></script>
+  <script defer src="/static/ride-monitor.js"></script>
 </head>
 <body class="owner-page">
   <section id="owner-entry" aria-labelledby="owner-entry-title" style="max-width:34rem;margin:3rem auto;padding:0 1rem;font:1rem/1.6 system-ui,sans-serif">
@@ -45,6 +48,7 @@
       <a class="mast-brand" href="/platform" aria-label="返回电安卫士平台首页"><span class="brand-badge" aria-hidden="true"><span></span></span>
         <span><strong>雅迪 · 电池安全提醒</strong><small>车主服务 · 本地仿真</small></span>
       </a>
+      <button type="button" id="owner-alert" class="mast-action mast-alert" hidden aria-label="查看风险预警">预警<span class="alert-dot" id="alert-dot" hidden></span></button>
       <button type="button" id="owner-password" class="mast-action" hidden>改密</button>
       <button type="button" id="sign-out" class="mast-action" hidden>退出登录</button>
       <button class="theme-switch" type="button" data-theme-switch><svg width="18" height="18" data-icon="system" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z"/></svg><svg width="18" height="18" data-icon="light" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2.4M12 19.6V22M4.2 4.2l1.7 1.7M18.1 18.1l1.7 1.7M2 12h2.4M19.6 12H22M4.2 19.8l1.7-1.7M18.1 5.9l1.7-1.7"/></svg><svg width="18" height="18" data-icon="dark" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.8A8.8 8.8 0 0 1 9.2 3.5a8.8 8.8 0 1 0 11.3 11.3Z"/></svg></button>
@@ -91,8 +95,68 @@
         </section>
         <section id="mobility-section" class="owner-section" aria-labelledby="mobility-title" hidden>
           <h2 id="mobility-title" class="sr-only">出行与健康分析</h2>
+          <section class="ride-demo" id="ride-demo" aria-labelledby="ride-demo-title">
+            <header class="ride-demo-head">
+              <div><h2 id="ride-demo-title">骑行风险监测</h2><p>本地仿真 · 每秒采样</p></div>
+              <label>模拟路况
+                <select id="ride-demo-road">
+                  <option value="auto">自动检测（演示）</option>
+                  <option value="flat">城市平路</option>
+                  <option value="traffic">走走停停</option>
+                  <option value="climb">连续上坡</option>
+                </select>
+              </label>
+            </header>
+            <div class="ride-alert" id="ride-demo-alert">
+              <strong id="ride-demo-risk" role="status"></strong>
+              <p id="ride-demo-advice"></p>
+              <button id="ride-demo-find" type="button" class="button button-secondary">查看附近维修点</button>
+            </div>
+            <dl class="ride-readings" aria-label="实时电池监测">
+              <div><dt>电池温度</dt><dd id="ride-demo-temp"></dd></div>
+              <div><dt>剩余电量</dt><dd id="ride-demo-soc"></dd></div>
+              <div><dt>放电电流</dt><dd id="ride-demo-current"></dd></div>
+            </dl>
+            <div class="ride-context">
+              <p><strong>当前路况</strong> <span id="ride-demo-detected"></span></p>
+              <p><strong>近 7 次骑行</strong> 急加速 <span id="ride-demo-history"></span></p>
+            </div>
+            <div class="ride-outlook">
+              <h3>未来 120 秒预测</h3>
+              <p>按当前路况与历史急加速频率推算。</p>
+              <table>
+                <thead><tr><th scope="col">时间</th><th scope="col">预计温度</th><th scope="col">预计电量</th></tr></thead>
+                <tbody>
+                  <tr><th scope="row">+30 秒</th><td data-ride-temperature></td><td data-ride-soc></td></tr>
+                  <tr><th scope="row">+60 秒</th><td data-ride-temperature></td><td data-ride-soc></td></tr>
+                  <tr><th scope="row">+120 秒</th><td data-ride-temperature></td><td data-ride-soc></td></tr>
+                </tbody>
+              </table>
+            </div>
+            <section class="ride-repair" id="ride-demo-repair" aria-labelledby="ride-repair-title" hidden>
+              <div class="ride-demo-head">
+                <div><h3 id="ride-repair-title">附近维修点</h3><p id="ride-map-hint">示意地图 · 按住拖动或用方向键移动</p></div>
+                <button id="ride-map-reset" type="button" class="button button-secondary">回到车辆</button>
+              </div>
+              <div id="ride-map" class="ride-map" role="group" tabindex="0" aria-label="可移动的模拟维修地图" aria-describedby="ride-map-hint">
+                <div class="ride-map-world" id="ride-map-world">
+                  <svg width="640" height="410" viewBox="0 0 640 410" aria-hidden="true">
+                    <path class="ride-map-park" d="M18 18H174V110H18z M405 215H546V344H405z M28 253H164V387H28z"/>
+                    <path class="ride-map-water" d="M566 -15C510 94 588 175 594 235S554 364 546 426"/>
+                    <path class="ride-map-street" d="M-10 140H670 M-10 230H326L435 183H665 M-10 360H660 M191 -10V440 M391 -10V158L327 228V437 M466 -10V184"/>
+                    <path class="ride-map-artery" d="M-15 306L240 246L388 140L645 99 M320 -15V415"/>
+                    <text x="52" y="70">北岸公园</text><text x="437" y="282">滨河绿地</text><text x="42" y="341">青禾社区</text>
+                  </svg>
+                  <span class="ride-map-car" title="模拟车辆位置" aria-label="模拟车辆位置"></span>
+                </div>
+              </div>
+              <div id="ride-stations" class="ride-stations" aria-label="模拟维修点列表"></div>
+              <p id="ride-station-detail" role="status"></p>
+            </section>
+          </section>
           <div class="pack-list" id="mobility-list"></div>
         </section>
+        <div id="service-hub" class="service-hub" hidden></div>
         <section class="owner-section" id="tickets-section" aria-labelledby="tickets-title">
           <div class="section-head">
             <h2 id="tickets-title">最近工单</h2>
@@ -122,6 +186,18 @@
             <button type="submit" class="button button-primary" id="nickname-save">保存昵称</button>
           </div>
         </form>
+      </dialog>
+      <dialog class="feedback-dialog alert-dialog" id="alert-dialog" aria-labelledby="alert-title">
+        <div class="alert-head">
+          <span class="alert-icon" aria-hidden="true">!</span>
+          <div>
+            <h2 id="alert-title">风险预警</h2>
+            <p class="hint" id="alert-sub"></p>
+          </div>
+        </div>
+        <p id="alert-advice"></p>
+        <p class="hint" id="alert-basis"></p>
+        <div class="alert-actions" id="alert-actions"></div>
       </dialog>
       <dialog class="feedback-dialog" id="feedback-dialog" aria-labelledby="feedback-heading">
         <form id="feedback-form">

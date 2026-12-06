@@ -775,6 +775,11 @@ def create_app(database=None, *, transport=None, auto_tick=True, owner_chat_tran
         operator = accounts.username(request, "staff") if accounts else ("模拟调度" if employee.role == "demo" else "售后调度")
         return get_store(request).update_lead(lead_id, operator=operator, **body.model_dump())
 
+    @staff.get("/feedback/pending-count", dependencies=[Depends(control_access)])
+    def pending_feedback_count(request: Request, response: Response):
+        response.headers.update(PRIVATE)
+        return {"pending": get_store(request).pending_feedback_count()}
+
     @staff.get("/feedback", dependencies=[Depends(control_access)])
     def feedback_inbox(request: Request):
         return get_store(request).feedback_inbox()

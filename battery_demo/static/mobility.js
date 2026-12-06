@@ -82,7 +82,12 @@ const ownerMobility = (() => {
       } else box.append(element("p", "等待骑行采样。推进 5 分钟后生成首个预测。"));
       const label = element("label", "下一段工况"); const select = element("select");
       for (const [value, title] of [["city", "城市平路"], ["climb", "上坡高负载"], ["easy", "轻载巡航"]]) select.add(new Option(title, value));
-      select.value = loads.get(id) || "city"; select.onchange = () => loads.set(id, select.value); label.append(select);
+      select.value = loads.get(id) || "city";
+      select.onchange = () => {
+        loads.set(id, select.value);
+        window.dispatchEvent(new CustomEvent("owner-ride-load", { detail: { battery: id, load: select.value } }));
+      };
+      label.append(select);
       box.append(label, button("推进 5 分钟", "advance"), button("结束行程", "finish"));
     }
     for (const r of pack.rides.filter(r => r.status !== "active")) {
