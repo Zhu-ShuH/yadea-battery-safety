@@ -162,7 +162,7 @@
       });
       if (!response.ok) {
         const errText = response.status === 401
-          ? "账号或密码不正确，请核对本机 var/login/首次登录.txt 中的初始密码后重试。"
+          ? "账号或密码不正确，请核对密码（本地默认初始密码为 12345678，见 var/login/首次登录.txt）后重试。"
           : "登录请求失败，请稍后重试。";
         throw new Error(errText);
       }

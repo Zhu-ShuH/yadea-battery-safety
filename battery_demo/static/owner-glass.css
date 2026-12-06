@@ -1,0 +1,61 @@
+/* Surface treatment only. Risk messages, data and actions come from the owner's existing views. */
+body.owner-page {
+  --owner-alpha:.6;
+  background:var(--owner-glass-floor);
+}
+body.owner-page::before {
+  content:"";position:fixed;inset:0;pointer-events:none;
+  background:var(--owner-glass-light-field);
+}
+.owner-page .owner-app {position:relative;isolation:isolate;background:transparent}
+.owner-page :is(.owner-wrap,.reference-view,.owner-mobility,.kpis) {background:transparent}
+.owner-page #owner-main {padding-inline:12px}
+.owner-page :is(.page-toolbar,#sync-line) {padding-inline:4px}
+.owner-page .page-toolbar {padding-top:18px}
+.owner-page .reference-view {display:grid;gap:10px}
+.owner-page .owner-app :is(.owner-mast,.owner-nav,.reference-view>section,.reference-view>.aging-details,.mob-section,.kpis>.k,.detail-card,.ticket-link,.pending-panel,.feedback-dialog,.assistant-dialog,#tickets-section) {
+  background:rgb(var(--owner-pane, var(--owner-glass-pane)) / var(--owner-alpha));
+  border:1px solid var(--owner-glass-rim-low);border-top-color:var(--owner-glass-rim);
+  border-radius:19px;box-shadow:var(--owner-glass-elevation);
+  backdrop-filter:blur(14px) saturate(145%);-webkit-backdrop-filter:blur(14px) saturate(145%);
+}
+.owner-page .owner-app .owner-mast {border-radius:0 0 18px 18px}
+.owner-page .owner-app .owner-nav {
+  bottom:max(8px,env(safe-area-inset-bottom));width:min(calc(100% - 24px),calc(var(--app-width) - 24px));
+  padding:5px;border-radius:25px;box-shadow:var(--owner-glass-elevation),var(--owner-glass-nav-shadow);
+}
+.owner-page .owner-nav button {min-height:47px;border-radius:19px}
+.owner-page .owner-nav [aria-current=page] {background:var(--deep);color:var(--on-deep)}
+.owner-page .reference-view .hero {padding:19px 16px 16px}
+.owner-page .reference-view .advice {margin-top:13px;line-height:1.55}
+.owner-page .reference-view .kpis {padding:0;gap:7px;border:0}
+.owner-page .reference-view .kpis>.k {padding:12px 8px;border-radius:14px}
+.owner-page .reference-view .kpis .v {color:var(--ink-strong)}
+.owner-page .reference-view>.assistant-entry {--owner-pane:var(--owner-glass-assistant-pane);margin:0;padding:14px}
+.owner-page .reference-view>.assistant-entry.is-danger {--owner-pane:var(--owner-glass-danger-rgb)}
+.owner-page .reference-view>.assistant-entry.is-warn {--owner-pane:var(--owner-glass-warn-rgb)}
+.owner-page .reference-view .owner-mobility {padding:0}
+.owner-page .reference-view .mob-section:first-child {margin-top:0}
+.owner-page #tickets-section {margin-top:12px;padding:15px}
+.owner-page .fbcard {background:transparent;border:0;padding:0}
+.owner-page .owner-app :is(.feedback-dialog,.assistant-dialog)[open] {
+  backdrop-filter:blur(24px) saturate(135%);box-shadow:var(--owner-glass-elevation),var(--owner-glass-sheet-shadow);
+}
+.owner-page .assistant-footer {background:rgb(var(--owner-pane, var(--owner-glass-pane)) / var(--owner-alpha))}
+.owner-page .owner-app :is(.hero,.detail-card,.assistant-entry) {position:relative}
+.owner-page .owner-app :is(.hero,.detail-card,.assistant-entry)::after {
+  content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+  border:1px solid transparent;border-top-color:var(--owner-glass-rim);border-left-color:var(--owner-glass-edge-reflection);
+}
+@supports (mask-composite:exclude) {
+  .owner-page .owner-app :is(.hero,.detail-card,.assistant-entry,.owner-nav)::after {
+    content:"";position:absolute;inset:0;padding:2px;border:0;border-radius:inherit;pointer-events:none;
+    background:var(--owner-glass-edge-spectrum);
+    mask:linear-gradient(currentColor 0 0) content-box,linear-gradient(currentColor 0 0);mask-composite:exclude;
+    backdrop-filter:blur(2px) saturate(155%);
+  }
+}
+@media(prefers-reduced-transparency:reduce) {
+  body.owner-page {--owner-alpha:1}
+  body.owner-page::before {display:none}
+}

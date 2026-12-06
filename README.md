@@ -4,7 +4,7 @@
 
 ## 本地启动
 
-平台默认使用账号和密码会话登录。运行 `.\.venv\Scripts\python.exe -m battery_demo` 后打开[平台首页](http://127.0.0.1:8787/platform)。从「员工工作台」登录 `admin`（平台配置）、`analyst`（分析）、`dispatch`（售后调度）、`north`、`east`、`quality` 或 `engineering`，从「车主服务」登录 `owner-a` 或 `owner-b`。首次启动为每个账号生成独立随机密码，见本机 `var/login/首次登录.txt`（使用自定义库时默认在库旁 `login` 目录，可用 `BATTERY_ACCOUNT_DIR` 指定）。密码验证使用 PBKDF2 加盐哈希，登录后使用 8 小时 HttpOnly 会话，退出立即撤销；已登录账号支持自助修改密码（`POST /api/account/password/{area}`）。密码模式下拒绝 Bearer 请求。
+平台默认使用账号和密码会话登录。运行 `.\.venv\Scripts\python.exe -m battery_demo` 后打开[平台首页](http://127.0.0.1:8787/platform)。从「员工工作台」登录 `admin`（平台配置）、`analyst`（分析）、`dispatch`（售后调度）、`north`、`east`、`quality` 或 `engineering`，从「车主服务」登录 `owner-a` 或 `owner-b`。首次启动默认将各账号初始密码初始化为 `12345678`，并记录在本机 `var/login/首次登录.txt`（使用自定义库时默认在库旁 `login` 目录，可用 `BATTERY_ACCOUNT_DIR` 指定）。密码验证使用 PBKDF2 加盐哈希，登录后使用 8 小时 HttpOnly 会话，退出立即撤销；已登录账号支持自助修改密码（`POST /api/account/password/{area}`）。密码模式下拒绝 Bearer 请求。
 
 常用启动参数：
 - `--host 0.0.0.0`：开放局域网监听（真机联调使用，默认 `127.0.0.1`）
@@ -160,7 +160,7 @@ APK 支持 Android 7.0 及以上。完成转发后，在 App 登录页填写 `ht
 
 - **单一令牌来源**。所有页面的配色、圆角、字体、字距只从 `battery_demo/static/tokens.css` 取值；其余 CSS 不得出现裸 hex，也不得声明 `:root` 自定义属性。`tests/test_ui_tokens.py` 会静态校验这条约定，防止配色再次分裂成多套。
 - **深浅色模式**。平台首页、账号登录、员工后台、车主端四个页面右上角都有主题按钮，点击在「跟随系统 → 浅色 → 深色」之间循环，选择保存在浏览器本地并同步 `<meta name="theme-color">`。地址栏加 `?theme=light` 或 `?theme=dark` 可临时覆盖，便于验收截图。
-- **共享组件**。`static/ui.css` 与 `static/ui.js` 提供主题按钮、轻提示（toast）和按钮忙碌态；员工后台与车主端共用同一套提示，错误提示会停留到手动关闭。
+- **共享组件与玻璃视觉层**。`static/ui.css` 与 `static/ui.js` 提供主题按钮、轻提示（toast）和按钮忙碌态；员工后台与车主端共用同一套提示，错误提示会停留到手动关闭。车主端加载 `static/owner-glass.css`、员工后台加载 `static/staff-glass.css` / `staff-glass.js` / `staff-task.js` / `staff-visuals.js` 提供液态玻璃与方格玻璃界面呈现，所有色值仍统一由 `tokens.css` 驱动并通过 `tests/test_ui_tokens.py` 校验。
 - **Android 壳**。`android/` 下的原生车主端使用与网页令牌同源的亮/暗两套配色，随系统深浅色模式切换（系统栏颜色在运行时设置，窗口背景使用 `values-night` 资源）。
 
 ## 电脑仿真中的电池小助理

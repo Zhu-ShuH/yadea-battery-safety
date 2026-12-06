@@ -99,7 +99,7 @@ def print_startup_banner(host, port, mode, env=None):
     ]
     if mode == "password":
         account_dir = Path(target.get("BATTERY_ACCOUNT_DIR") or db_path.parent / "login")
-        lines.append(f"首次随机密码文件: {account_dir / '首次登录.txt'}（含 admin / 6业务岗 / 2车主账号）")
+        lines.append(f"首次登录密码文件: {account_dir / '首次登录.txt'}（默认初始密码 12345678，含 admin / 6业务岗 / 2车主账号）")
     if target.get("BATTERY_DEMO_GUIDE") == "1":
         lines.append("答辩提示条: 已开启（--demo-guide，仅提示脚本，不绕过任何鉴权）")
     lines.append("=" * 64)

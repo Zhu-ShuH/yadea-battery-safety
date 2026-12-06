@@ -19,6 +19,7 @@ ROSTER = {
     "quality": Employee("quality"), "engineering": Employee("engineering"),
     "owner-a": ("A01",), "owner-b": ("B01",),
 }
+INITIAL_PASSWORD = "12345678"
 
 
 class Accounts:
@@ -38,7 +39,7 @@ class Accounts:
                 for name in ROSTER:
                     row = db.execute("SELECT salt,digest FROM accounts WHERE name=?", (name,)).fetchone()
                     if row is None:
-                        password = secrets.token_urlsafe(15)
+                        password = INITIAL_PASSWORD
                         salt = secrets.token_bytes(16)
                         row = salt, self.hash(password, salt)
                         db.execute("INSERT INTO accounts VALUES(?,?,?)", (name, *row))
@@ -49,6 +50,27 @@ class Accounts:
                         stream.write("\n".join(issued) + "\n")
         finally:
             db.close()
+        self._db_mtime_ns = self._mtime_ns()
+
+    def _mtime_ns(self):
+        try:
+            return self.db_path.stat().st_mtime_ns
+        except OSError:
+            return 0
+
+    def _sync_from_db(self):
+        """Reload hashed credentials if accounts.sqlite3 was updated externally."""
+        mtime = self._mtime_ns()
+        if mtime == self._db_mtime_ns:
+            return
+        db = sqlite3.connect(self.db_path)
+        try:
+            for name, salt, digest in db.execute("SELECT name,salt,digest FROM accounts").fetchall():
+                if name in ROSTER:
+                    self.users[name] = (salt, digest)
+        finally:
+            db.close()
+        self._db_mtime_ns = mtime
 
     @staticmethod
     def hash(password, salt):
@@ -89,8 +111,10 @@ class Accounts:
 
     def login(self, request, area, name, password):
         with self.lock:
+            self._sync_from_db()
             row = self.users.get(name, self.users["analyst"])
-        if not hmac.compare_digest(self.hash(password, row[0]), row[1]) or name not in self.users or self.area(name) != area:
+            known = name in self.users
+        if not hmac.compare_digest(self.hash(password, row[0]), row[1]) or not known or self.area(name) != area:
             raise HTTPException(401, "账号、密码或登录入口不正确。", headers=PRIVATE)
         return self._issue_session(request, area, name)
 
@@ -103,6 +127,7 @@ class Accounts:
         if new_password == current_password:
             raise HTTPException(422, "新密码不能与当前密码相同。", headers=PRIVATE)
         with self.lock:
+            self._sync_from_db()
             row = self.users[name]
             if not hmac.compare_digest(self.hash(current_password, row[0]), row[1]):
                 raise HTTPException(401, "当前密码不正确。", headers=PRIVATE)
@@ -115,6 +140,7 @@ class Accounts:
             finally:
                 db.close()
             self.users[name] = (salt, digest)
+            self._db_mtime_ns = self._mtime_ns()
             for key, (owner_name, _) in list(self.sessions.items()):
                 if owner_name == name:
                     self.sessions.pop(key, None)

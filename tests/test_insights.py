@@ -43,7 +43,9 @@ def valid_selection():
 
 class TestInsights(unittest.TestCase):
     def setUp(self):
-        environment = patch.dict(os.environ, {"BATTERY_MODEL_URL": ""})
+        # Isolate Python lookups without clearing the Windows process environment.
+        # Restoring an empty injected Git config value via putenv deletes it on Windows.
+        environment = patch.object(os, "environ", {**os.environ, "BATTERY_MODEL_URL": ""})
         environment.start()
         self.addCleanup(environment.stop)
 
