@@ -5,9 +5,60 @@ from . import owner_knowledge as kb
 
 
 EMERGENCY = "请先远离车辆，切勿接触或自行处理电池。存在即时危险时请联系当地应急救援，并通知授权专业人员。无需靠近车辆补拍。"
-HAZARD = re.compile(r"冒烟|[冒吐喷飘出].{0,3}[白黑浓青灰]烟|烟雾|起火|明火|着火|自燃|火花|鼓包|膨胀变形|"
-                    r"焦糊|烧焦|焦味|糊味|异味|刺鼻.{0,3}味|怪味|烫手|烫得.{0,4}碰|漏液|爆炸|剧烈异响|明显异常发热|"
-                    r"\b(?:smoking|sparking|on fire|swollen battery)\b", re.I)
+HAZARD = re.compile(r"冒烟|[冒吐喷飘出].{0,3}[白黑浓青灰]烟|烟雾|起火|明火|着火|自燃|火花|鼓包|鼓胀|膨胀变形|外壳变形|变形|开裂|裂开|凸起|"
+                    r"焦糊|烧焦|焦味|糊味|烧糊|烤焦|焦臭|塑料味|化学气味|化学味|臭鸡蛋味|异味|刺鼻.{0,3}味|怪味|臭味|"
+                    r"烫手|烫得.{0,4}碰|发烫|很烫|特别烫|非常烫|有点烫|太烫|好烫|真烫|挺烫|"
+                    r"(?:摸着|手感|表面|外壳|电池)[^，。；！？,.;!?\n\r不没无未非否]{0,3}烫|"
+                    r"过热|异常发热|明显发热|热得.{0,3}烫|漏液|渗液|漏出.{0,3}液|爆炸|剧烈异响|异响|爆裂声|噼啪|麻手|触电|电击|漏电|"
+                    r"\b(?:smoking|sparking|on fire|swollen battery|burning smell|overheating|leaking|very hot)\b", re.I)
+
+# A hazard word only counts as a report when the owner states it. A denial right before the word
+# ("没有鼓包") or a question about what the word means ("鼓包是什么意思") is not a现场 report.
+_CLAUSE_BREAK = re.compile(r"[，。；！？,.;!?\n\r]")
+_NEGATION = re.compile(r"(?:没有|并未|没发现|没看到|没闻到|没感觉|没出现|没碰到|没摸到|未|无|不是|并非|排除|不存在|不见|毫无|不曾|没)"
+                        r"(?:\s*(?:任何|明显|发生|出现|发现|看到|看见|闻到|感觉|摸到|碰到|见|有|的|过|了|到|什么|啥))*\s*$")
+# A bare 不 only denies when it sits right on the word, so "不停的冒烟" stays a report.
+_BARE_NEGATION = re.compile(r"不(?:\s*(?:算|太|很|怎么))*\s*$")
+_NEGATED_AFTER = re.compile(r"^\s*(?:是|倒是|确实|还)?\s*(?:没有|不存在|没发现|没出现|没看到|没闻到|不见)")
+_UNCERTAIN = re.compile(r"不确定|是不是|有没有|可能|会不会|疑似|好像|似乎|万一|如果|担心|怕是|是否")
+_INQUIRY_BEFORE = re.compile(r"(?:什么是|什么叫|啥是|啥叫|何为)\s*$")
+_INQUIRY_AFTER = re.compile(r"^\s*(?:是指什么|指的是什么|是什么意思|是啥意思|是什么含义|怎么理解|意味着什么|代表什么)")
+_CONTEXT_SPAN = 14
+
+
+def _context(text, start, end):
+    """The clause fragment before and after one match, without crossing sentence boundaries."""
+    head = text[max(0, start - _CONTEXT_SPAN):start]
+    cuts = [cut.end() for cut in _CLAUSE_BREAK.finditer(text[:start])]
+    if cuts:
+        head = text[max(cuts[-1], start - _CONTEXT_SPAN):start]
+    tail = text[end:end + _CONTEXT_SPAN]
+    cut = _CLAUSE_BREAK.search(tail)
+    return head, (tail[:cut.start()] if cut else tail)
+
+
+def _denied(head):
+    denied, rest = False, head
+    while (found := _NEGATION.search(rest) or _BARE_NEGATION.search(rest)) is not None:
+        denied, rest = not denied, rest[:found.start()]
+    return denied
+
+
+def reports(pattern, text):
+    """Whether `text` states a hazard matched by `pattern`, rather than denying it or asking what it means."""
+    for match in pattern.finditer(text or ""):
+        head, tail = _context(text, match.start(), match.end())
+        if _INQUIRY_BEFORE.search(head) or _INQUIRY_AFTER.match(tail):
+            continue
+        if _UNCERTAIN.search(head):
+            return True
+        if not _denied(head) and not _NEGATED_AFTER.match(tail):
+            return True
+    return False
+
+
+def reports_hazard(text):
+    return reports(HAZARD, text)
 
 SITE_QUERY = re.compile(r"附近.{0,4}(?:网点|服务站|门店|修车)|哪家.{0,4}(?:网点|服务站|门店)|"
                         r"(?:网点|服务站|售后).{0,6}(?:地址|电话|在哪|营业|时间|排队|忙不忙|空闲|怎么去|联系)|"
@@ -71,7 +122,7 @@ def answer(overview, question, *, sites=None):
     sampled = telemetry.get("time")
     source = "本地仿真 · 已提交的充电窗口"
     warning = ""
-    hazard = bool(HAZARD.search(question))
+    hazard = reports_hazard(question)
     if hazard:
         warning = "你描述了现场危险现象。" + EMERGENCY
     elif severity == "red":

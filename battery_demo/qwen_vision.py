@@ -8,6 +8,8 @@ import re
 import secrets
 import socket
 import ssl
+import threading
+import time
 
 from pydantic import BaseModel, Field, SecretStr
 from typing import Literal
@@ -76,6 +78,53 @@ class Settings(BaseModel):
     region: Literal["beijing", "singapore", "us"]
     model: str = Field(pattern=r"^qwen[a-zA-Z0-9.-]{1,75}$")
     key: SecretStr = Field(min_length=1, max_length=512)
+
+
+class CallBudget:
+    """Per-account call frequency and concurrency budget for the paid vision model.
+
+    Every accepted call costs money, so one account can neither run several reads at once
+    nor keep re-reading photos. Callers must pair every granted `acquire` with `release`.
+    """
+
+    def __init__(self, *, limit=8, window=300.0, per_account=1, total=2, busy_wait=30):
+        self.limit = max(1, int(limit))
+        self.window = max(1.0, float(window))
+        self.per_account = max(1, int(per_account))
+        self.busy_wait = max(1, min(int(busy_wait), int(self.window)))
+        self._slots = threading.BoundedSemaphore(max(1, int(total)))
+        self._lock = threading.Lock()
+        self._calls: dict[str, list[float]] = {}
+        self._inflight: dict[str, int] = {}
+
+    def acquire(self, account):
+        """Reserve one call. Returns None when granted, otherwise the seconds to wait before retrying."""
+        if not self._slots.acquire(blocking=False):
+            return self.busy_wait
+        with self._lock:
+            now = time.monotonic()
+            recent = [stamp for stamp in self._calls.get(account, ()) if now - stamp < self.window]
+            busy = self._inflight.get(account, 0)
+            if busy >= self.per_account:
+                self._calls[account] = recent
+                self._slots.release()
+                return self.busy_wait
+            if len(recent) >= self.limit:
+                self._calls[account] = recent
+                self._slots.release()
+                return max(1, int(self.window - (now - recent[0])))
+            self._calls[account] = [*recent, now]
+            self._inflight[account] = busy + 1
+        return None
+
+    def release(self, account):
+        with self._lock:
+            remaining = self._inflight.get(account, 0) - 1
+            if remaining > 0:
+                self._inflight[account] = remaining
+            else:
+                self._inflight.pop(account, None)
+        self._slots.release()
 
 
 def _valid_value(kind: str, value: str) -> bool:

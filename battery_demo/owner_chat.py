@@ -11,7 +11,7 @@ from pathlib import Path
 from . import owner_knowledge as kb
 from .attachments import text_preview
 from .label_ocr import FIELD_LABELS
-from .owner_assistant import EMERGENCY, FEEDBACK_QUERY, HAZARD, OUTLOOK_QUERY, SITE_QUERY, answer, build_ticket_card, next_step
+from .owner_assistant import EMERGENCY, FEEDBACK_QUERY, OUTLOOK_QUERY, SITE_QUERY, answer, build_ticket_card, next_step, reports_hazard
 
 SOUL = Path(__file__).resolve().parents[1] / "SOUL.md"
 DEFAULT_MODEL = "battery-owner-qwen"
@@ -485,7 +485,7 @@ def consult(overview, question, history=(), photo=None, *, transport=None, qwen=
     reply = {**answer(overview, question, sites=sites), "mode": "local_rules", "reason": "not_configured"}
     pack = overview["batteries"][0]
     last_user = next((turn["content"] for turn in reversed(history) if turn["role"] == "user"), "")
-    if HAZARD.search(last_user) and FOLLOWUP_DANGER.fullmatch(question):
+    if reports_hazard(last_user) and FOLLOWUP_DANGER.fullmatch(question):
         return _enrich({**reply, "reason": "safety", "warning": "你之前描述了现场危险现象。" + EMERGENCY,
                         "answer": "请先照顾人员安全，及时向授权专业人员说明现场情况。"},
                        question, history, pack, hazard=True)
@@ -500,8 +500,8 @@ def consult(overview, question, history=(), photo=None, *, transport=None, qwen=
         return _enrich({**reply, "reason": "photo_record", "warning": warning, "answer": text,
                         "source": "本机图片解析 · " + photo["核对状态"], "as_of": None},
                        question, history, pack)
-    if HAZARD.search(question) or (pack["severity"] == "red" and RED_SAFETY.search(question)):
-        return _enrich({**reply, "reason": "safety"}, question, history, pack, hazard=bool(HAZARD.search(question)))
+    if (hazard := reports_hazard(question)) or (pack["severity"] == "red" and RED_SAFETY.search(question)):
+        return _enrich({**reply, "reason": "safety"}, question, history, pack, hazard=hazard)
     if UNSAFE_REQUEST.search(question):
         return _enrich({**reply, "reason": "safety", "answer": "请交由授权专业人员核查电池。",
                         "warning": reply["warning"] or EMERGENCY},

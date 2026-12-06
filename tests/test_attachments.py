@@ -282,6 +282,52 @@ def test_vision_reads_only_selected_owned_image_and_serves_followup(database, mo
         assert len(calls) == 1
 
 
+def test_vision_calls_are_limited_per_account(database, monkeypatch):
+    from battery_demo import qwen_vision
+    calls = []
+
+    def read(settings, image):
+        calls.append(len(image))
+        return [{"label": "速度", "value": "37", "unit": "km/h"}]
+
+    monkeypatch.setattr(qwen_vision, "read", read)
+    monkeypatch.setenv("BATTERY_VISION_CALL_LIMIT", "2")
+    with TestClient(create_app(database, auto_tick=False)) as client:
+        client.app.state.qwen = qwen_vision.Settings(region="beijing", model="qwen3-vl-plus", key="demo")
+        uploads = {}
+        for token, battery in (("owner-a", "A01"), ("owner-b", "B01")):
+            uploads[token] = client.post(f"/api/owner/batteries/{battery}/attachments?request_id=limit",
+                                         content=image_bytes(),
+                                         headers={**auth(token), "Content-Type": "image/jpeg"}).json()["id"]
+        url = f"/api/owner/attachments/{uploads['owner-a']}/vision"
+        # A refused read must not reach the paid model.
+        assert client.post(url, headers=auth("owner-b")).status_code == 404
+        assert client.post(url, headers=auth("owner-a")).status_code == 200
+        assert client.post(url, headers=auth("owner-a")).status_code == 200
+        blocked = client.post(url, headers=auth("owner-a"))
+        assert blocked.status_code == 429 and int(blocked.headers["Retry-After"]) >= 1
+        assert "频繁" in blocked.json()["detail"]
+        assert len(calls) == 2
+        # One account exhausting its budget leaves other accounts unaffected.
+        other = f"/api/owner/attachments/{uploads['owner-b']}/vision"
+        assert client.post(other, headers=auth("owner-b")).status_code == 200
+        assert len(calls) == 3
+
+
+def test_vision_budget_limits_concurrency_then_frequency():
+    from battery_demo import qwen_vision
+
+    budget = qwen_vision.CallBudget(limit=2, window=60)
+    assert budget.acquire("a") is None
+    assert budget.acquire("a") is not None  # 同账户并发
+    assert budget.acquire("b") is None
+    budget.release("a")
+    budget.release("b")
+    assert budget.acquire("a") is None
+    budget.release("a")
+    assert budget.acquire("a") is not None  # 窗口内次数用尽
+
+
 def test_upgraded_reader_revisits_only_unconfirmed_old_misses_once(database, monkeypatch):
     pytest.importorskip("rapidocr_onnxruntime")
     attempts = []

@@ -11,6 +11,8 @@ EMERGENCY_STEPS = (
     {"step": "2", "title": "保障现场与人员安全", "detail": "疏散周边人员和易燃物品；如出现明火、浓烟或剧烈异响，请立即拨打 119 当地应急救援。"},
     {"step": "3", "title": "切勿靠近补拍", "detail": "安全优先，无需靠近车辆拍照或收集数据，脱离危险后再联系授权网点处理。"},
 )
+# Water ingress and impact raise the urgency of a feedback draft without claiming a现场 hazard.
+WATER_IMPACT = re.compile(r"进水|涉水|泡水|摔")
 
 # Verified owner-facing safety and maintenance knowledge base (offline-ready, attributable).
 KNOWLEDGE_ENTRIES = (
@@ -419,7 +421,11 @@ def suggest_feedback_draft(question: str, history: list[dict], pack: dict, hazar
         category = "售后与网点"
 
     urgency = "一般咨询"
-    if hazard or pack.get("severity") == "red" or re.search(r"冒烟|起火|鼓包|异味|焦味|烫手|漏液|进水|涉水|摔", text):
+    # Deferred import: owner_assistant imports this module for the knowledge base.
+    from .owner_assistant import reports, reports_hazard
+
+    reported = any(reports_hazard(line) or reports(WATER_IMPACT, line) for line in user_lines)
+    if hazard or pack.get("severity") == "red" or reported:
         urgency = "涉及安全，请尽快处理"
     elif pack.get("severity") == "yellow" or re.search(r"充不进|故障码|异常|尽快|急", text):
         urgency = "希望尽快回复"

@@ -442,6 +442,10 @@ def create_app(database=None, *, transport=None, auto_tick=True, owner_chat_tran
     staff = APIRouter(prefix=api, dependencies=[Depends(require_staff)])
     owner = APIRouter(prefix="/api/owner")
     application.state.qwen = None
+    vision_budget = qwen_vision.CallBudget(
+        limit=int(os.environ.get("BATTERY_VISION_CALL_LIMIT", "8")),
+        window=float(os.environ.get("BATTERY_VISION_WINDOW_SECONDS", "300")),
+    )
 
     @staff.get("/qwen", dependencies=allow("admin"))
     def qwen_status():
@@ -472,7 +476,14 @@ def create_app(database=None, *, transport=None, auto_tick=True, owner_chat_tran
         cfg = application.state.qwen
         if not cfg:
             raise HTTPException(503, "管理员尚未连接通义千问视觉模型。")
-        readings = qwen_vision.read(cfg, row["image"])
+        retry_after = vision_budget.acquire(owner_key)
+        if retry_after is not None:
+            raise HTTPException(429, "识图请求过于频繁，请稍后再试。",
+                                headers={**PRIVATE, "Retry-After": str(retry_after)})
+        try:
+            readings = qwen_vision.read(cfg, row["image"])
+        finally:
+            vision_budget.release(owner_key)
         with service.store.lock, service.store.db as db:
             db.execute("INSERT OR REPLACE INTO attachment_vision VALUES(?,?,?)",
                        (aid, cfg.model, json.dumps(readings, ensure_ascii=False)))
